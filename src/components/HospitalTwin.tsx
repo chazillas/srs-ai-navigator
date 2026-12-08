@@ -28,7 +28,6 @@ import { humanPressureValue, humanReceipt } from "@/lib/metric-language";
 import {
   HOSPITAL_STORY_DWELL_MS,
   HOSPITAL_STORY_STATES,
-  INITIAL_HOSPITAL_STORY,
   advanceHospitalStory,
   currentHospitalStoryCycle,
   currentHospitalStoryPressure,
@@ -177,7 +176,12 @@ function cloneCanonicalState(index: number): HospitalStoryState {
 }
 
 export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
-  const [story, setStory] = useState<HospitalStoryState>(INITIAL_HOSPITAL_STORY);
+  const [story, setStory] = useState<HospitalStoryState>(() => {
+    const params = new URLSearchParams(window.location.hash.split("?")[1]);
+    const beat = params.get("beat") ?? "";
+    return cloneCanonicalState(/^\d+$/.test(beat) ? Number(beat) - 1 : 0);
+  });
+  const [copiedBeat, setCopiedBeat] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isStageMode, setIsStageMode] = useState(false);
   const [showCallouts, setShowCallouts] = useState(true);
@@ -229,6 +233,17 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
     if (now < interactionLockUntil.current) return;
     interactionLockUntil.current = now + 420;
     action();
+  }
+
+  async function copyBeatLink() {
+    const link = new URL(window.location.href);
+    link.hash = `case?beat=${stateIndex + 1}`;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      setCopiedBeat(stateIndex);
+    } catch {
+      window.prompt("Copy this story link", link.href);
+    }
   }
 
   function toggleGuidedRun() {
@@ -345,6 +360,9 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
                 <span className="story-next-label-wide">{stepButtonLabel}</span>
                 <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
               </button>
+              <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
+                {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
+              </button>
               <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
                 Replay cycle
               </button>
@@ -457,3 +475,4 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
     </section>
   );
 }
+
