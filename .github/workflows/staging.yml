@@ -59,6 +59,18 @@ jobs:
           echo "$sha" > dist/build-sha.txt
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           mv dist ../dist/trial-1b
+      - uses: actions/checkout@v4
+        with:
+          ref: b1710e21eee290f55275b53a78c070a253c6f8cc
+          path: out-001-source
+          persist-credentials: false
+      - name: Build OUT-001 isolated preview
+        working-directory: out-001-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/out-001
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -160,3 +172,79 @@ jobs:
             const receipt = { ...context.repo, issue_number: 2, body };
             await github.rest.issues.createComment(receipt);
             if (process.env.RESULT === "failure") await github.rest.issues.createComment(receipt);
+  out-001-review:
+    needs: deploy
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}out-001/
+      BASELINE_URL: ${{ needs.deploy.outputs.url }}
+      NODE_PATH: /tmp/presenter/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - name: Verify deployed revisions
+        run: |
+          set -eu
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID")
+          baseline=$(curl -fsS "${BASELINE_URL}build-sha.txt?run=$GITHUB_RUN_ID")
+          echo "Candidate $actual; baseline $baseline"
+          test "$actual" = "b1710e21eee290f55275b53a78c070a253c6f8cc"
+          test "$baseline" = "$GITHUB_SHA"
+      - name: Compare synthetic shifts in Chromium
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const { chromium } = require('playwright');
+          const shift = (rows) => rows.map(([unit, queued, available, releases]) => ({unit, queued, available, releases}));
+          const development = shift([['Recovery',9,2,2], ['Surgical ward',7,3,3], ['Observation',3,3,1]]);
+          const reserved = shift([['Recovery',10,7,3], ['Surgical ward',8,1,2], ['Observation',7,4,1]]);
+          const tied = shift([['North',6,2,1], ['East',8,1,4], ['West',8,5,2]]);
+          const covered = shift([['North',4,3,1], ['West',2,3,0]]);
+          (async () => {
+            const browser = await chromium.launch({args:['--no-sandbox','--disable-webgl']});
+            try {
+              async function openShift(url, rows) {
+                const page = await browser.newPage();
+                if (rows) await page.addInitScript(input => sessionStorage.setItem('out-001.shift', JSON.stringify(input)), rows);
+                await page.goto(url + '#case');
+                await page.getByTestId('story-next').waitFor();
+                return page;
+              }
+              for (const [name, rows, expected] of [
+                ['default', null, [['Recovery',5,9,2,2]]],
+                ['development', development, [['Recovery',5,9,2,2]]],
+                ['reserved', reserved, [['Surgical ward',5,8,1,2]]],
+                ['tie', tied, [['North',3,6,2,1], ['East',3,8,1,4]]],
+                ['covered', covered, []]
+              ]) {
+                const page = await openShift(process.env.APP_URL, rows);
+                const region = page.getByRole('region',{name:'Shift handoff',exact:true});
+                await region.waitFor();
+                const body = (await region.innerText()).replace(/\s+/g,' ').trim();
+                assert.match(body,/synthetic shift/i);
+                assert.equal(await region.locator('strong').count(),expected.length);
+                for (const [unit,short,queued,available,releases] of expected) {
+                  const explanation = unit + ' · ' + short + ' uncovered requests — ' + queued + ' queued − ' + available + ' available staffed beds − ' + releases + ' confirmed releases before handoff = ' + short;
+                  assert.ok(body.includes(explanation), body);
+                }
+                if (!expected.length) assert.match(body,/all requests are covered/i);
+                if (expected.length>1) assert.match(body,/tied/i);
+                console.log(name + ' | candidate | 0 navigation actions after #case | ' + body);
+                await page.close();
+              }
+              for (const rows of [development,reserved]) {
+                const page = await openShift(process.env.BASELINE_URL,rows);
+                assert.equal(await page.getByRole('region',{name:'Shift handoff'}).count(),0);
+                const opening = await page.locator('body').innerText();
+                assert.doesNotMatch(opening,/5 uncovered requests/i);
+                console.log('Baseline #case | shift-specific answer unavailable at opening; navigation count unavailable.');
+                await page.close();
+              }
+            } finally { await browser.close(); }
+          })().catch(error => { console.error(error); process.exitCode=1; });
+          JS
+      - name: Verify guided navigation and presenter links on candidate
+        run: node tests/presenter-link.cjs
