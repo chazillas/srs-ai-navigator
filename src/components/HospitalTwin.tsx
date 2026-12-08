@@ -175,6 +175,62 @@ function cloneCanonicalState(index: number): HospitalStoryState {
   return { ...state, activeLevers: [...state.activeLevers] };
 }
 
+type ShiftUnit = {
+  unit: string;
+  queued: number;
+  available: number;
+  releases: number;
+};
+
+const developmentShift: ShiftUnit[] = [
+  { unit: "Recovery", queued: 9, available: 2, releases: 2 },
+  { unit: "Surgical ward", queued: 7, available: 3, releases: 3 },
+  { unit: "Observation", queued: 3, available: 3, releases: 1 },
+];
+
+function readHandoffShift(): ShiftUnit[] | null {
+  try {
+    const stored = window.sessionStorage.getItem("out-001.shift");
+    if (stored === null) return developmentShift;
+    const rows: unknown = JSON.parse(stored);
+    if (!Array.isArray(rows)) return null;
+    const valid = rows.every(row =>
+      row !== null && typeof row === "object" &&
+      typeof row.unit === "string" && row.unit.trim().length > 0 &&
+      [row.queued, row.available, row.releases].every(n => Number.isSafeInteger(n) && n >= 0)
+    );
+    return valid ? rows : null;
+  } catch {
+    return null;
+  }
+}
+
+function ShiftHandoff() {
+  const [shift] = useState(readHandoffShift);
+  const units = (shift ?? []).map(row => ({
+    ...row, uncovered: Math.max(0, row.queued - row.available - row.releases),
+  }));
+  const largest = units.reduce((maximum, row) => Math.max(maximum, row.uncovered), 0);
+  const leaders = units.filter(row => largest > 0 && row.uncovered === largest);
+  let heading = "All requests are covered";
+  if (!shift || shift.length === 0) heading = "No shift data available";
+  if (leaders.length === 1) heading = `${leaders[0].unit} has the largest bed shortfall`;
+  if (leaders.length > 1) heading = "Receiving units tied for the largest bed shortfall";
+
+  return (
+    <section aria-label="Shift handoff" className="mx-auto mb-3 max-w-[1240px] rounded-xl border border-white/15 bg-white/5 px-4 py-3">
+      <p className="eyebrow text-[var(--color-mint)]">Shift handoff · Synthetic shift</p>
+      <h2 className="mt-1 text-lg font-semibold">{heading}</h2>
+      {leaders.map((row, index) => (
+        <p key={index} className="mt-1 text-sm">
+          <strong>{row.unit} · {row.uncovered} uncovered {row.uncovered === 1 ? "request" : "requests"}</strong>
+          {" — "}{row.queued} queued − {row.available} available staffed beds − {row.releases} confirmed releases before handoff = {row.uncovered}.
+        </p>
+      ))}
+    </section>
+  );
+}
+
 export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   const [story, setStory] = useState<HospitalStoryState>(() => {
     const params = new URLSearchParams(window.location.hash.split("?")[1]);
@@ -323,6 +379,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       data-story-lever={materializingLever ?? railFocusLever}
     >
       <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
+        {!isStageMode && <ShiftHandoff />}
         <div className="twin-command-deck mx-auto max-w-[1240px]">
           <div className="twin-command-heading">
             <div className="flex flex-wrap items-center gap-3">
