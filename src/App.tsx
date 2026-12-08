@@ -20,13 +20,15 @@ const TelesurgeryMap = lazy(() =>
   loadTelesurgeryMap().then((module) => ({ default: module.TelesurgeryMap })),
 );
 
-function viewFromHash(): View {
-  const candidate = window.location.hash.slice(1) as View;
+function viewFromHash(hash: string): View {
+  if (hash.startsWith("#case?")) return "case";
+  const candidate = hash.slice(1) as View;
   return VIEW_ORDER.includes(candidate) ? candidate : "thesis";
 }
 
 export default function App() {
-  const [view, setView] = useState<View>(viewFromHash);
+  const [hash, setHash] = useState(() => window.location.hash);
+  const view = viewFromHash(hash);
   const mainRef = useRef<HTMLElement>(null);
 
   function focusChapter() {
@@ -34,7 +36,7 @@ export default function App() {
   }
 
   function navigate(next: View) {
-    setView(next);
+    setHash(`#${next}`);
     if (window.location.hash !== `#${next}`) window.location.hash = next;
     window.scrollTo({ top: 0, behavior: "smooth" });
     focusChapter();
@@ -42,7 +44,7 @@ export default function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      setView(viewFromHash());
+      setHash(window.location.hash);
       window.scrollTo({ top: 0, behavior: "smooth" });
       focusChapter();
     };
@@ -92,7 +94,7 @@ export default function App() {
       <main ref={mainRef} tabIndex={-1} className="focus:outline-none">
         {view === "thesis" && <ExecutiveStory onNavigate={navigate} />}
         {view === "levers" && <SixLevers onNavigate={navigate} />}
-        {view === "case" && <HospitalLab onNavigate={navigate} />}
+        {view === "case" && <HospitalLab key={hash} onNavigate={navigate} />}
         {view === "model" && <OperatingModel onNavigate={navigate} />}
         {view === "portfolio" && (
           <Suspense fallback={<ChapterLoading label="Loading the evidence library" />}>
@@ -130,3 +132,4 @@ function ChapterLoading({ label }: { label: string }) {
     </div>
   );
 }
+
