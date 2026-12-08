@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    outputs:
+      trial_sha: ${{ steps.candidate.outputs.sha }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +45,20 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/trial-1a
+      - uses: actions/checkout@v4
+        with:
+          ref: trial-1b/candidate-001
+          path: trial-1b-source
+          persist-credentials: false
+      - id: candidate
+        working-directory: trial-1b-source
+        run: |
+          sha=$(git rev-parse HEAD)
+          npm ci
+          npm run build
+          echo "$sha" > dist/build-sha.txt
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          mv dist ../dist/trial-1b
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -111,3 +127,36 @@ jobs:
             const receipt = { ...context.repo, issue_number: 1, body };
             await github.rest.issues.createComment(receipt);
             if (process.env.BUILD === 'bcb2f8938722ad41ab681f1c43360ab1830693c1') await github.rest.issues.createComment(receipt);
+  trial-1b-review:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}trial-1b/
+      EXPECTED_SHA: ${{ needs.build.outputs.trial_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - id: verify
+        run: |
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID&attempt=$GITHUB_RUN_ATTEMPT")
+          echo "Deployed $actual; expected $EXPECTED_SHA"
+          test "$actual" = "$EXPECTED_SHA"
+          NODE_PATH=/tmp/presenter/node_modules node tests/presenter-link.cjs
+      - if: always()
+        uses: actions/github-script@v7
+        env:
+          RESULT: ${{ steps.verify.outcome }}
+        with:
+          script: |
+            const body = "T1B-001 staging receipt\n" + process.env.EXPECTED_SHA + " · " + process.env.RESULT +
+              "\n" + process.env.APP_URL + "\nhttps://github.com/chazillas/srs-ai-navigator/actions/runs/" +
+              context.runId + "/attempts/" + process.env.GITHUB_RUN_ATTEMPT;
+            const receipt = { ...context.repo, issue_number: 2, body };
+            await github.rest.issues.createComment(receipt);
+            if (process.env.RESULT === "failure") await github.rest.issues.createComment(receipt);
