@@ -19,6 +19,18 @@ jobs:
       - run: npm ci
       - run: npm run check:all
       - run: printf '%s' "$GITHUB_SHA" > dist/build-sha.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: pilot/trial-1
+          path: trial-source
+          persist-credentials: false
+      - name: Build trial preview
+        working-directory: trial-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/trial-1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -52,3 +64,35 @@ jobs:
           export APP_URL="${APP_URL%/}/"
           test "$(curl -fsS "${APP_URL}build-sha.txt?revision=$GITHUB_SHA")" = "$GITHUB_SHA"
           NODE_PATH=/tmp/presenter/node_modules node tests/presenter-link.cjs
+  trial-review:
+    needs: deploy
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}trial-1/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - id: verify
+        shell: bash
+        run: |
+          sha=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID")
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          NODE_PATH=/tmp/presenter/node_modules node tests/presenter-link.cjs
+      - if: always() && steps.verify.outputs.sha != ''
+        uses: actions/github-script@v7
+        env:
+          BUILD: ${{ steps.verify.outputs.sha }}
+          RESULT: ${{ steps.verify.outcome }}
+        with:
+          script: |
+            const body = `T1 staging receipt · ${process.env.BUILD} · ${process.env.RESULT}\nPreview: ${process.env.APP_URL}\nEvidence: https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const receipt = { ...context.repo, issue_number: 1, body };
+            await github.rest.issues.createComment(receipt);
+            if (process.env.BUILD === 'bcb2f8938722ad41ab681f1c43360ab1830693c1') await github.rest.issues.createComment(receipt);
