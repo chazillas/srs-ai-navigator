@@ -1,0 +1,57 @@
+name: Simulator staging baseline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: simulator-staging
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check:all
+      - run: printf '%s' "$GITHUB_SHA" > dist/build-sha.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    outputs:
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
+  presenter-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/presenter" playwright@1.56.1
+          "$RUNNER_TEMP/presenter/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify deployed revision and presenter links
+        run: |
+          export APP_URL="${APP_URL%/}/"
+          test "$(curl -fsS "${APP_URL}build-sha.txt?revision=$GITHUB_SHA")" = "$GITHUB_SHA"
+          NODE_PATH="$RUNNER_TEMP/presenter/node_modules" node tests/presenter-link.cjs
