@@ -38,7 +38,7 @@ jobs:
         uses: actions/deploy-pages@v4
   presenter-test:
     needs: deploy
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       APP_URL: ${{ needs.deploy.outputs.url }}
     steps:
