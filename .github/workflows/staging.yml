@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: simulator-staging
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,20 +38,17 @@ jobs:
         uses: actions/deploy-pages@v4
   presenter-test:
     needs: deploy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
     env:
       APP_URL: ${{ needs.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Install test browser
+      - name: Install matching Playwright client
         run: |
-          npm install --prefix "$RUNNER_TEMP/presenter" playwright@1.56.1
-          "$RUNNER_TEMP/presenter/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix /tmp/presenter playwright@1.56.1
       - name: Verify deployed revision and presenter links
         run: |
           export APP_URL="${APP_URL%/}/"
           test "$(curl -fsS "${APP_URL}build-sha.txt?revision=$GITHUB_SHA")" = "$GITHUB_SHA"
-          NODE_PATH="$RUNNER_TEMP/presenter/node_modules" node tests/presenter-link.cjs
+          NODE_PATH=/tmp/presenter/node_modules node tests/presenter-link.cjs
