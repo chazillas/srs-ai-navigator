@@ -237,7 +237,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
 
   async function copyBeatLink() {
     const link = new URL(window.location.href);
-    link.hash = `case?beat=${stateIndex + 1}`;
+    link.hash = `case?beat=${stateIndex}`;
     try {
       await navigator.clipboard.writeText(link.href);
       setCopiedBeat(stateIndex);
