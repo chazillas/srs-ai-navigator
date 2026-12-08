@@ -31,6 +31,18 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/trial-1
+      - uses: actions/checkout@v4
+        with:
+          ref: bcb2f8938722ad41ab681f1c43360ab1830693c1
+          path: trial-1a-source
+          persist-credentials: false
+      - name: Build isolated Trial 1A fixture
+        working-directory: trial-1a-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/trial-1a
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -75,7 +87,7 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      APP_URL: ${{ needs.deploy.outputs.url }}trial-1/
+      APP_URL: ${{ needs.deploy.outputs.url }}trial-1a/
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,7 +107,7 @@ jobs:
           RESULT: ${{ steps.verify.outcome }}
         with:
           script: |
-            const body = `T1 staging receipt · ${process.env.BUILD} · ${process.env.RESULT}\nPreview: ${process.env.APP_URL}\nEvidence: https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `T1A staging receipt · ${process.env.BUILD} · ${process.env.RESULT}\nPreview: ${process.env.APP_URL}\nEvidence: https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const receipt = { ...context.repo, issue_number: 1, body };
             await github.rest.issues.createComment(receipt);
             if (process.env.BUILD === 'bcb2f8938722ad41ab681f1c43360ab1830693c1') await github.rest.issues.createComment(receipt);
