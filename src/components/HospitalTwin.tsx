@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import "./RoundsBoard.css";
 import {
   HospitalCutaway,
   type CutawayAnchor,
@@ -20,6 +20,7 @@ import {
 import {
   HOSPITAL_STORYBOARD,
   hospitalPressureLabel,
+  hospitalStoryMetricValue,
   type HospitalPressureId,
   type HospitalStoryCycle,
   type HospitalStoryPressure,
@@ -35,7 +36,7 @@ import {
   isHospitalStoryComplete,
   materializingHospitalStoryLever,
   retreatHospitalStory,
-  type HospitalStoryBeat,
+
   type HospitalStoryState,
 } from "@/lib/hospital-story";
 
@@ -201,7 +202,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   const stateIndex = hospitalStoryStateIndex(story);
   const storyComplete = isHospitalStoryComplete(story);
   const activeLevers = story.activeLevers;
-  const activeSet = useMemo(() => new Set(activeLevers), [activeLevers]);
+
   const materializingLever = materializingHospitalStoryLever(story);
   const nextCycle = story.beat === "reveal" ? HOSPITAL_STORYBOARD[cycleIndex + 1] : undefined;
   const railFocusLever = nextCycle?.lever ?? cycle.lever;
@@ -271,7 +272,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
 
   function replayCycle() {
     setIsPlaying(false);
-    const replayIndex = cycleIndex <= 0 ? 0 : cycleIndex * 3;
+    const replayIndex = (nextCycle ? cycleIndex + 1 : cycleIndex) * 3;
     setStory(cloneCanonicalState(replayIndex));
   }
 
@@ -287,192 +288,116 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
     setStory(cloneCanonicalState(0));
   }
 
-  const beatLabel: Record<HospitalStoryBeat, string> = {
-    surface: "01 · The problem",
-    materialize: "02 · The AI response",
-    resolve: "03 · The result",
-    reveal: "04 · What it uncovers next",
+  const chapter = nextCycle ?? cycle;
+  const reading = scene.simulation;
+  const previousCount = Math.max(0, reading.activeLevers.length - 1);
+  const previous = useMemo(() => simulateHospital(LEVER_SEQUENCE.slice(0, previousCount)), [previousCount]);
+  const [reference, setReference] = useState("previous");
+  const comparison = reference === "starting" || storyComplete ? baseline : previous;
+  const comparisonName = comparison.activeLevers.length ? LEVER_META[comparison.activeLevers.at(-1)!].name : "Starting hospital";
+  const metric = chapter.resolution.metric;
+  const localName = {
+    "front-door": "Average access wait",
+    diagnosis: "Average diagnostic wait",
+    precision: "Peak patients waiting at surgical readiness during the run",
+    robotics: "Surgeries completed",
+    longitudinal: "Average follow-up wait",
+    automation: "Staff touches per patient",
+  }[chapter.lever];
+  const hours = metric.measure === "stage-average-wait";
+  const local = (result: SimulationResult) => {
+    const value = hospitalStoryMetricValue(metric, result);
+    return hours ? value.toFixed(1) : String(value);
   };
-
-  const moment = story.beat === "materialize"
-    ? { title: cycle.intervention.title, copy: cycle.intervention.detail }
-    : story.beat === "resolve"
-      ? { title: cycle.resolution.title, copy: cycle.resolution.detail }
-      : { title: scene.pressure.title, copy: scene.pressure.detail };
-
-  const stepButtonLabel = story.beat === "surface"
-    ? `Deploy ${LEVER_META[cycle.lever].name} →`
-    : story.beat === "materialize"
-      ? "Apply operating change →"
-      : story.beat === "resolve"
-        ? "Reveal next constraint →"
-        : storyComplete
-          ? "Story complete"
-          : `Deploy ${LEVER_META[nextCycle?.lever ?? cycle.lever].name} →`;
-
-  return (
-    <section
-      className="twin-shell bg-[var(--color-night)] text-white"
-      data-story-beat={story.beat}
-      data-story-index={stateIndex}
-      data-story-state-id={story.stateId}
-      data-story-cycle={cycle.id}
-      data-story-pressure={scene.pressure.id}
-      data-story-evidence-aligned={evidenceAligned ? "true" : "false"}
-      data-story-simulation={scenarioSignature(scene.simulation)}
-      data-story-lever={materializingLever ?? railFocusLever}
-    >
-      <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
-        <div className="twin-command-deck mx-auto max-w-[1240px]">
-          <div className="twin-command-heading">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
-              <span className="twin-disclosure">Illustrative · no patient data</span>
-            </div>
-            <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
-              Watch the constraint move.
-            </h1>
+  const resolved = story.beat === "resolve";
+  const phase = {surface:"Problem",materialize:"Intervention",resolve:"Result",reveal:"Reveal"}[story.beat];
+  const name = LEVER_META[chapter.lever].name;
+  const zone = scene.pressure.id === "administrative-handoffs" ? "Administration" : reading.stageResults[scene.focusStage].shortName;
+  const constraint = reading.constraint === "readiness" ? "Surgical readiness" : reading.stageResults[reading.constraint].name;
+  const action = storyComplete ? "Compare all interventions" : resolved ? "See what changes next" : story.beat === "materialize" ? "Apply operating change" : `Deploy ${name}`;
+  const question = storyComplete ? "Where should the hospital invest next?" : story.beat === "surface" ? "Where does access slow down?" : story.beat === "materialize" ? cycle.intervention.title : resolved ? (cycle.lever === "robotics" ? "More surgeries, fewer completed journeys." : cycle.resolution.title) : scene.pressure.title;
+  const explanation = storyComplete ? "The scenario proposes investing in staffed recovery beds." : story.beat === "materialize" ? cycle.intervention.detail : resolved ? "" : scene.pressure.detail;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const options = useRef<HTMLDetailsElement>(null);
+  const chapters = useRef<HTMLDetailsElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [expanded,setExpanded] = useState(false);
+  const [compareAll,setCompareAll] = useState(false);
+  function navigateWithFocus(fn: () => void) {
+    setIsPlaying(false);
+    fn();
+    if (options.current) options.current.open = false;
+    if (chapters.current) chapters.current.open = false;
+    heading.current?.focus({preventScroll:true});
+  }
+  useEffect(() => {
+    history.replaceState(history.state,"",`#case?beat=${stateIndex+1}`);
+    setReference("previous");
+    setCompareAll(false);
+  },[stateIndex]);
+  useEffect(() => {
+    function followHash() {
+      if (!location.hash.startsWith("#case")) return;
+      const index = Number(new URLSearchParams(location.hash.split("?")[1]).get("beat") ?? 1)-1;
+      setIsPlaying(false);
+      setStory(cloneCanonicalState(index));
+    }
+    window.addEventListener("hashchange",followHash);
+    return () => window.removeEventListener("hashchange",followHash);
+  },[]);
+  const sceneView = <HospitalCutaway simulation={reading} baseline={baseline} activeLevers={activeLevers} isPlaying={isPlaying}
+    painPoints={[scene.callout]} activePainPointId={scene.callout.id} materializingLever={scene.materializingLever}
+    storyBeat={story.beat} focusStage={scene.focusStage} focusAnchor={scene.focusAnchor} cameraTarget={scene.focusAnchor}
+    dashboardStage={reading.constraint} roundsMarker={zone} title="Hospital cutaway" showHeader={false} />;
+  const delta = reading.completed - (storyComplete ? baseline : before).completed;
+  return <section className="rounds" data-story-beat={story.beat} data-story-index={stateIndex} data-story-state-id={story.stateId}
+    data-story-cycle={cycle.id} data-story-pressure={scene.pressure.id} data-story-evidence-aligned={evidenceAligned}
+    data-story-simulation={scenarioSignature(reading)} data-story-lever={materializingLever ?? railFocusLever}>
+    <div className="rounds-inner">
+      <div className="rounds-board">
+        <article className="rounds-reading">
+          <p className="rounds-kicker">Hospital Lab · {SIMULATION_HORIZON_DAYS}-day simulation</p>
+          <h1 tabIndex={-1} ref={heading}>{name}</h1>
+          <p>{SIMULATION_EPISODES} illustrative episodes</p>
+          <p className="rounds-phase">Intervention {chapter.number} of {LEVER_SEQUENCE.length} · {phase}</p>
+          <h2>{question}</h2>
+          {showCallouts && explanation && <p>{explanation}</p>}
+          <div className="rounds-evidence">
+            <small>◇ {zone} · {story.beat === "reveal" ? scene.pressure.kind === "investment-constraint" ? "Investment implication" : scene.pressure.kind === "operating-friction" ? "Operating friction" : "Modeled constraint" : "Local evidence"}</small>
+            <strong>{storyComplete ? `${reading.completed} of ${reading.episodes} completed by day ${SIMULATION_HORIZON_DAYS}` :
+              resolved && hours ? `${localName} fell from ${local(before)} to ${local(after)} hours.` :
+              `${localName}: ${resolved ? local(before)+" → " : ""}${local(reading)}${hours ? " hours" : ""}`}</strong>
+            {resolved && <small>Compared with {before.activeLevers.length ? LEVER_META[before.activeLevers.at(-1)!].name : "Starting hospital"}</small>}
+            {resolved && cycle.lever === "robotics" ? <p>Completed hospital journeys: {before.completed} → {reading.completed}<br/>Median journey: {before.medianJourneyDays} → {reading.medianJourneyDays} days</p> :
+              (resolved || storyComplete) && <p>{!storyComplete && `${reading.completed} of ${reading.episodes} completed by day ${SIMULATION_HORIZON_DAYS} · `}{Math.abs(delta)} {delta >= 0 ? "more" : "fewer"} than {storyComplete ? "baseline" : "the previous step"}</p>}
           </div>
-
-          <div className="twin-command-actions">
-            <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
-              <button type="button" className="button-primary" data-testid="story-play" onClick={toggleGuidedRun}>
-                {isPlaying ? "Pause guided demo" : storyComplete ? "Replay guided demo" : "Run guided demo"}
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-back"
-                onClick={stepBack}
-                disabled={stateIndex <= 0}
-                aria-label="Go back one story beat"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-next"
-                onClick={stepForward}
-                disabled={storyComplete}
-                aria-label={stepButtonLabel.replace(/→/u, "").trim()}
-              >
-                <span className="story-next-label-wide">{stepButtonLabel}</span>
-                <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
-                {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
-                Replay cycle
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-stage-mode"
-                onClick={() => setIsStageMode((current) => !current)}
-                aria-pressed={isStageMode}
-              >
-                {isStageMode ? "Exit stage" : "Stage view"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-reset" onClick={reset} disabled={stateIndex <= 0}>
-                Reset
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-toggle-callouts"
-                onClick={() => setShowCallouts((current) => !current)}
-                aria-pressed={showCallouts}
-              >
-                {showCallouts ? "Hide explainers" : "Show explainers"}
-              </button>
-            </div>
-
-            <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
-              <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
-              <span>/ 19 states</span>
-              <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
-            </div>
+          <button className="rounds-primary" data-testid="story-next" onClick={() => storyComplete ? setCompareAll(!compareAll) : stepForward()}>{action} <span aria-hidden="true">→</span></button>
+          <div className="rounds-controls">
+            <button data-testid="story-back" disabled={!stateIndex} onClick={stepBack}>← Back</button>
+            <details ref={options}><summary>Options</summary><div className="rounds-menu">
+              <button data-testid="story-copy-link" onClick={copyBeatLink}>{copiedBeat === stateIndex ? "Link copied" : "Copy link to this step"}</button>
+              <button data-testid="story-replay" onClick={() => navigateWithFocus(replayCycle)}>Replay this intervention</button>
+              <button data-testid="story-stage-mode" onClick={() => navigateWithFocus(() => setIsStageMode(!isStageMode))}>{isStageMode ? "Exit stage view" : "Stage view"}</button>
+              <button data-testid="story-toggle-callouts" onClick={() => navigateWithFocus(() => setShowCallouts(!showCallouts))}>{showCallouts ? "Hide" : "Show"} explanations</button>
+              <button data-testid="story-reset" onClick={() => navigateWithFocus(reset)}>Reset</button>
+            </div></details>
+            <button data-testid="story-play" onClick={storyComplete ? () => navigateWithFocus(reset) : toggleGuidedRun}>{storyComplete ? "Replay case" : isPlaying ? "Pause guided tour" : "Play guided tour"}</button>
           </div>
-        </div>
-
-        <HospitalCutaway
-          simulation={scene.simulation}
-          baseline={baseline}
-          activeLevers={activeLevers}
-          isPlaying={isPlaying}
-          painPoints={[scene.callout]}
-          activePainPointId={scene.callout.id}
-          constraintLabel={scene.dashboardLabel}
-          materializingLever={scene.materializingLever}
-          storyBeat={story.beat}
-          focusStage={scene.focusStage}
-          focusAnchor={scene.focusAnchor}
-          cameraTarget={scene.focusAnchor}
-          dashboardStage={scene.focusStage}
-          focusLabel={story.beat === "materialize" ? "AI response" : story.beat === "resolve" ? "Operating impact" : scene.dashboardLabel}
-          showCallouts={showCallouts}
-          className="cutaway-embedded mt-2"
-          title="Animated hospital and medical-center cutaway"
-          showHeader={false}
-        />
-
-        <div className="twin-lever-rail twin-lever-rail-immersive mx-auto mt-4 max-w-[1240px]" aria-label="Jump to a transformation lever">
-          {LEVER_SEQUENCE.map((lever) => {
-            const item = LEVER_META[lever];
-            const active = activeSet.has(lever);
-            const materializing = materializingLever === lever;
-            const focused = railFocusLever === lever;
-            return (
-              <button
-                key={lever}
-                type="button"
-                onClick={() => jumpToLever(lever)}
-                className={`twin-lever ${active ? "twin-lever-active" : ""}${materializing ? " twin-lever-materializing" : ""}${focused ? " twin-lever-current" : ""}`}
-                style={{ "--lever-color": item.color } as CSSProperties}
-                aria-current={focused ? "step" : undefined}
-                aria-label={`Jump to ${item.name}. ${active ? "Materialized" : materializing ? "Materializing" : "Waiting"}.`}
-              >
-                <span className="twin-lever-monogram">{item.monogram}</span>
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>{active ? "Materialized" : materializing ? "Materializing" : focused ? "Next decision" : "Waiting"}</small>
-                </span>
-                <b aria-hidden="true">{active ? "✓" : materializing ? "•••" : item.number}</b>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="twin-meta-row mx-auto mt-5 flex max-w-[1240px] flex-col gap-4 border-t border-white/10 pt-5 lg:flex-row lg:items-center lg:justify-between">
-          <details className="twin-assumptions">
-            <summary>Model basis and assumptions</summary>
-            <div>
-              <p>
-                {SIMULATION_EPISODES} synthetic episodes across {SIMULATION_HORIZON_DAYS} days: 40% routine surgical,
-                25% precision-eligible surgical oncology, and 35% medical or chronic. Every state replays the identical seeded demand trace.
-              </p>
-              <p>
-                Constraint migration uses transparent demonstration assumptions: four staffed robotic rooms at 5.5 modeled service hours,
-                coordinated robotic flow at 3.2 hours, and fewer readiness exceptions when precision context arrives upstream.
-              </p>
-              <p>
-                These are illustrative operating coefficients—not observed AdventHealth results, clinical outcome claims, or financial forecasts.
-              </p>
-            </div>
-          </details>
-          <button type="button" className="button-ghost whitespace-nowrap" onClick={onOpenCase}>
-            Inspect Case 7B →
-          </button>
-        </div>
-
-        <p className="sr-only" aria-live="polite">
-          {beatLabel[story.beat]}. {moment.title} {scene.callout.value ? `${scene.callout.value}.` : ""} {activeLevers.length} levers active.
-          Current focus: {scene.pressure.title} Modeled system constraint: {scene.simulation.stageResults[scene.simulation.constraint].name}.
-        </p>
+        </article>
+        <figure className="rounds-frame"><div className="rounds-frame-head"><span>Hospital cutaway</span><button onClick={() => {setExpanded(true);dialog.current?.showModal();}}>Expand ↗</button></div>
+          {!expanded && sceneView}
+          <figcaption><span aria-hidden="true">◆</span> Modeled system constraint <strong>{constraint}</strong></figcaption>
+        </figure>
       </div>
-    </section>
-  );
+      <section className="rounds-results"><header><h2>Hospital-wide results</h2><label>Compare with {storyComplete ? <b>Starting hospital</b> : <select value={reference} onChange={e=>setReference(e.target.value)}><option value="previous">Previous intervention</option><option value="starting">Starting hospital</option></select>}</label></header>
+        <dl>{[["Episodes completed by day "+SIMULATION_HORIZON_DAYS,reading.completed+" / "+reading.episodes,comparison.completed],["Median journey",reading.medianJourneyDays+" days",comparison.medianJourneyDays+" days"],["Staff touches per patient",reading.administrativeTouches,comparison.administrativeTouches]].map(([label,value,ref])=><div key={label}><dt>{label}</dt><dd>{value}</dd><small>{comparisonName} · {ref}</small></div>)}</dl>
+      </section>
+      {compareAll && <section className="rounds-history"><h2>All interventions</h2>{[baseline,...LEVER_SEQUENCE.map((_,i)=>simulateHospital(LEVER_SEQUENCE.slice(0,i+1)))].map((result,i)=><p key={i}><b>{i ? LEVER_META[LEVER_SEQUENCE[i-1]].name : "Starting hospital"}</b> · {result.completed} completed · {result.medianJourneyDays} days · {result.administrativeTouches} touches</p>)}</section>}
+      <details className="rounds-disclosure" ref={chapters}><summary>Chapters · {name}</summary><nav>{LEVER_SEQUENCE.map(lever=><button key={lever} aria-current={lever===chapter.lever ? "step" : undefined} onClick={()=>navigateWithFocus(()=>jumpToLever(lever))}>{LEVER_META[lever].name}</button>)}</nav></details>
+      <details className="rounds-disclosure"><summary>How the model works</summary><p>Each configuration replays the same seeded demand of {SIMULATION_EPISODES} illustrative episodes over {SIMULATION_HORIZON_DAYS} days. Demand is 40% routine surgical, 25% precision-eligible surgical oncology and 35% medical or chronic. Peak queue counts the most patients waiting simultaneously at a stage during the run. Completion counts journeys finished by day {SIMULATION_HORIZON_DAYS} ({Math.round(reading.completed/reading.episodes*100)}% here). Operating coefficients are scenario assumptions.</p></details>
+      <button className="rounds-case" onClick={onOpenCase}>Inspect Case 7B →</button>
+      <dialog ref={dialog} aria-label="Expanded hospital cutaway" onClose={()=>setExpanded(false)}><button autoFocus onClick={()=>dialog.current?.close()}>Close cutaway</button>{expanded && sceneView}</dialog>
+      <p className="sr-only" aria-live="polite">{name}. {phase}. {question} Modeled system constraint: {constraint}.</p>
+    </div>
+  </section>;
 }
-

@@ -71,6 +71,7 @@ export type HospitalCutawayProps = {
   className?: string;
   title?: string;
   showHeader?: boolean;
+  roundsMarker?: string;
   constraintLabel?: string;
   materializingLever?: LeverId;
   storyBeat?: HospitalStoryBeat;
@@ -296,6 +297,7 @@ export function HospitalCutaway({
   className = "",
   title = "Hospital operating twin",
   showHeader = true,
+  roundsMarker,
   constraintLabel = "Current constraint",
   materializingLever,
   storyBeat = "reveal",
@@ -442,7 +444,15 @@ export function HospitalCutaway({
       >
         <div className="cutaway-world">
           {rendererMode === "2d" ? (
-            <CutawayScene2D visualSet={visualSet} />
+            <>
+              <CutawayScene2D visualSet={visualSet} />
+              {roundsMarker && <div className="rounds-floorplan" aria-hidden="true">
+                {Object.values(simulation.stageResults).map(stage => {
+                  const {x, y} = STAGE_ANCHORS[stage.id].anchor;
+                  return <div key={stage.id} style={{left: x+"%", top: y+"%"}}><span>{stage.shortName}</span></div>;
+                })}
+              </div>}
+            </>
           ) : (
             <SceneErrorBoundary key={sceneAttempt} onError={fallbackTo2D}>
               {/* Plain dark backdrop while the 3D chunk loads — no legacy
@@ -534,12 +544,12 @@ export function HospitalCutaway({
                   } as SceneStyle}
                 >
                   <span className={`cutaway-anchor ${resolved ? "is-resolved" : ""}`} data-state={visualState} aria-hidden="true"><i /></span>
-                  <PainPointCard
+                  {roundsMarker ? <span className="rounds-marker">◇ {roundsMarker}</span> : <PainPointCard
                     painPoint={painPoint}
                     active={painPoint.id === activePainPointId}
                     visualState={visualState}
                     onSelect={onPainPointSelect}
-                  />
+                  />}
                 </div>
               );
             })}
@@ -559,7 +569,7 @@ export function HospitalCutaway({
         ) : null}
       </div>
 
-      <section className="cutaway-flow-dashboard" aria-label="Patient flow dashboard">
+      {!roundsMarker && <><section className="cutaway-flow-dashboard" aria-label="Patient flow dashboard">
         <header className="cutaway-flow-dashboard-header">
           <div>
             <span className="cutaway-flow-kicker"><i aria-hidden="true" /> Patient flow</span>
@@ -625,6 +635,7 @@ export function HospitalCutaway({
         ))}
       </div>
 
+      </>}
       <p id={descriptionId} className="cutaway-sr-only">
         A moving cutaway view of a regional medical center shows the parking and valet approach, patient arrivals,
         an ambulance entering emergency care, diagnostic imaging, robotic operating rooms, inpatient beds,
