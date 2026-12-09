@@ -20,6 +20,7 @@ import {
 import {
   HOSPITAL_STORYBOARD,
   hospitalPressureLabel,
+  hospitalStoryMetricValue,
   type HospitalPressureId,
   type HospitalStoryCycle,
   type HospitalStoryPressure,
@@ -310,6 +311,109 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
           ? "Story complete"
           : `Deploy ${LEVER_META[nextCycle?.lever ?? cycle.lever].name} →`;
 
+  const metric = cycle.resolution.metric;
+  const beforeValue = hospitalStoryMetricValue(metric, before);
+  const afterValue = hospitalStoryMetricValue(metric, after);
+  const hasResult = story.beat === "resolve" || story.beat === "reveal";
+  const constraint = after.stageResults[after.constraint];
+  const metricUnit = metric.measure === "stage-average-wait" ? "hours"
+    : metric.measure === "administrative-touches" ? "handoffs per patient"
+    : metric.measure === "stage-completions" ? "surgeries" : "patients";
+  const number = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  const metricLabel = metric.measure === "stage-average-wait" ? `Average ${metric.label.toLowerCase()}`
+    : metric.measure === "stage-peak-queue" ? `Peak number of ${metric.label.toLowerCase()}` : metric.label;
+  const readerAction = storyComplete ? "Inspect Case 7B"
+    : story.beat === "surface" ? "Try a single intake"
+    : story.beat === "materialize" ? "Apply the change"
+    : story.beat === "resolve" ? "Follow the next pressure"
+    : `Try ${LEVER_META[railFocusLever].name}`;
+  const patientTitle = story.beat === "surface" ? "Patients repeat their story at intake."
+    : story.beat === "materialize" && cycleIndex === 0 ? "Let one intake record follow the patient."
+    : hasResult && story.beat === "resolve" && cycleIndex === 0 ? "Patients get through intake sooner."
+    : moment.title;
+  const patientCopy = story.beat === "surface" ? "A patient gives the same details at registration and again at intake. While staff match the records, the patient waits to begin care."
+    : story.beat === "materialize" && cycleIndex === 0 ? "Give scheduling, registration and intake the same record. Apply the change to replay the same arrivals and measure the wait."
+    : story.beat === "resolve" && cycleIndex === 0 ? "Staff can reuse the details already collected. The same patients spend less time waiting to get in."
+    : moment.copy;
+
+  const presenterControls = (
+    <div className="twin-command-deck mx-auto max-w-[1240px]">
+      {!isStageMode && <h2 className="text-base font-semibold">Presenter controls</h2>}
+      <div className="twin-command-heading" style={isStageMode ? undefined : { display: "none" }}>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
+          <span className="twin-disclosure">Illustrative · no patient data</span>
+        </div>
+        <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
+          Watch the constraint move.
+        </h1>
+      </div>
+
+      <div className="twin-command-actions">
+        <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
+          <button type="button" className={isStageMode ? "button-primary" : "button-small-ghost"} data-testid="story-play" onClick={toggleGuidedRun}>
+            {isPlaying ? "Pause guided demo" : storyComplete ? "Replay guided demo" : "Run guided demo"}
+          </button>
+          <button
+            type="button"
+            className="button-small-ghost"
+            data-testid="story-back"
+            onClick={stepBack}
+            disabled={stateIndex <= 0}
+            aria-label="Go back one story beat"
+          >
+            ← Back
+          </button>
+          <button
+            type="button"
+            className="button-small-ghost"
+            style={isStageMode ? undefined : { display: "none" }}
+            data-testid={isStageMode ? "story-next" : undefined}
+            onClick={stepForward}
+            disabled={storyComplete}
+            aria-label={stepButtonLabel.replace(/→/u, "").trim()}
+          >
+            <span className="story-next-label-wide">{stepButtonLabel}</span>
+            <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
+          </button>
+          <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
+            {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
+          </button>
+          <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
+            Replay cycle
+          </button>
+          <button
+            type="button"
+            className="button-small-ghost"
+            data-testid="story-stage-mode"
+            onClick={() => setIsStageMode((current) => !current)}
+            aria-pressed={isStageMode}
+          >
+            {isStageMode ? "Exit stage" : "Stage view"}
+          </button>
+          <button type="button" className="button-small-ghost" data-testid="story-reset" onClick={reset} disabled={stateIndex <= 0}>
+            Reset
+          </button>
+          <button
+            type="button"
+            className="button-small-ghost"
+            data-testid="story-toggle-callouts"
+            onClick={() => setShowCallouts((current) => !current)}
+            aria-pressed={showCallouts}
+          >
+            {showCallouts ? "Hide explainers" : "Show explainers"}
+          </button>
+        </div>
+
+        <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
+          <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
+          <span>/ 19 states</span>
+          <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <section
       className="twin-shell bg-[var(--color-night)] text-white"
@@ -323,79 +427,42 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       data-story-lever={materializingLever ?? railFocusLever}
     >
       <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
-        <div className="twin-command-deck mx-auto max-w-[1240px]">
-          <div className="twin-command-heading">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
-              <span className="twin-disclosure">Illustrative · no patient data</span>
-            </div>
-            <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
-              Watch the constraint move.
-            </h1>
-          </div>
-
-          <div className="twin-command-actions">
-            <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
-              <button type="button" className="button-primary" data-testid="story-play" onClick={toggleGuidedRun}>
-                {isPlaying ? "Pause guided demo" : storyComplete ? "Replay guided demo" : "Run guided demo"}
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-back"
-                onClick={stepBack}
-                disabled={stateIndex <= 0}
-                aria-label="Go back one story beat"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-next"
-                onClick={stepForward}
-                disabled={storyComplete}
-                aria-label={stepButtonLabel.replace(/→/u, "").trim()}
-              >
-                <span className="story-next-label-wide">{stepButtonLabel}</span>
-                <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
-                {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
-                Replay cycle
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-stage-mode"
-                onClick={() => setIsStageMode((current) => !current)}
-                aria-pressed={isStageMode}
-              >
-                {isStageMode ? "Exit stage" : "Stage view"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-reset" onClick={reset} disabled={stateIndex <= 0}>
-                Reset
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-toggle-callouts"
-                onClick={() => setShowCallouts((current) => !current)}
-                aria-pressed={showCallouts}
-              >
-                {showCallouts ? "Hide explainers" : "Show explainers"}
+        {!isStageMode && (
+          <article aria-label="Patient journey" className="mx-auto mb-4 grid max-w-[1240px] overflow-hidden rounded-2xl bg-[#f2f4ed] text-[#18332f] md:grid-cols-[1.15fr_1fr]">
+            <div className="flex flex-col items-start px-5 py-6 sm:p-8 lg:p-10">
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#42645c]">
+                Hospital Lab · {LEVER_META[cycle.lever].name}
+              </p>
+              <p className="mt-4 text-sm font-semibold text-[#526960]">{beatLabel[story.beat].replace(/^\d+ · /, "")}</p>
+              <h1 className="mt-1 max-w-[18ch] text-[clamp(2rem,4vw,3.8rem)] font-semibold leading-[1.03] tracking-[-.045em]">{patientTitle}</h1>
+              <p className="mt-3 max-w-[52ch] text-base leading-relaxed">{patientCopy}</p>
+              <button type="button" className="mt-5 min-h-12 rounded-full bg-[#154e42] px-6 font-bold text-white hover:bg-[#0f3b32] focus-visible:outline-2 focus-visible:outline-offset-4"
+                data-testid={storyComplete ? undefined : "story-next"} onClick={storyComplete ? onOpenCase : stepForward}>
+                {readerAction} <span aria-hidden="true">→</span>
               </button>
             </div>
-
-            <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
-              <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
-              <span>/ 19 states</span>
-              <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
-            </div>
-          </div>
-        </div>
+            <section className="flex min-w-0 flex-col justify-center border-t border-[#c9d5ca] bg-[#e3ebe0] px-5 py-5 sm:p-8 md:border-l md:border-t-0 lg:p-10" aria-label="Simulation measurement">
+              <p className="text-xs font-bold uppercase tracking-[.14em] text-[#42645c]">Modeled {hasResult ? "result" : "starting point"}</p>
+              <h2 className="mt-2 text-lg font-semibold">{metricLabel}</h2>
+              <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+                {(hasResult ? [["Before", beforeValue], ["After", afterValue]] as const : [["Before", beforeValue]] as const).map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-sm text-[#405f55]">{label}</dt>
+                    <dd className="text-[clamp(1.8rem,3.5vw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">{number(value)} <small className="text-base">{metricUnit}</small></dd>
+                  </div>
+                ))}
+              </dl>
+              {hasResult && (
+                <div className="mt-3 border-t border-[#bdcebd] pt-3 text-base leading-snug">
+                  <p className="font-semibold">{metric.measure === "stage-average-wait" ? `About ${Math.round(Math.abs(afterValue - beforeValue))}` : number(Math.abs(afterValue - beforeValue))} {afterValue < beforeValue ? "fewer" : "more"} {metricUnit}{metric.measure === "stage-average-wait" ? " on average" : ""}.</p>
+                  <p className="mt-2"><strong>Still limiting flow</strong> · {constraint.name}. At its busiest, {constraint.peakQueue} patients are waiting there.</p>
+                </div>
+              )}
+              <p className="mt-4 text-sm text-[#42645c]">{SIMULATION_EPISODES} simulated patient journeys · {SIMULATION_HORIZON_DAYS} days</p>
+            </section>
+          </article>
+        )}
+        {isStageMode && presenterControls}
 
         <HospitalCutaway
           simulation={scene.simulation}
@@ -417,6 +484,8 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
           title="Animated hospital and medical-center cutaway"
           showHeader={false}
         />
+
+        {!isStageMode && presenterControls}
 
         <div className="twin-lever-rail twin-lever-rail-immersive mx-auto mt-4 max-w-[1240px]" aria-label="Jump to a transformation lever">
           {LEVER_SEQUENCE.map((lever) => {
