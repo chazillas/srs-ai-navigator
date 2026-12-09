@@ -300,15 +300,23 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       ? { title: cycle.resolution.title, copy: cycle.resolution.detail }
       : { title: scene.pressure.title, copy: scene.pressure.detail };
 
-  const stepButtonLabel = story.beat === "surface"
-    ? `Deploy ${LEVER_META[cycle.lever].name} →`
-    : story.beat === "materialize"
-      ? "Apply operating change →"
-      : story.beat === "resolve"
-        ? "Reveal next constraint →"
-        : storyComplete
-          ? "Story complete"
-          : `Deploy ${LEVER_META[nextCycle?.lever ?? cycle.lever].name} →`;
+  const constraint = scene.simulation.stageResults[scene.simulation.constraint];
+  const location = stateIndex <= 2 ? scene.simulation.stageResults.access : scene.simulation.stageResults[scene.focusStage];
+  const result = stateIndex === 2;
+  const gain = scene.simulation.completed - before.completed;
+  const queueReduction = before.stageResults.access.peakQueue - location.peakQueue;
+  const headline = stateIndex === 0 ? `${location.peakQueue} patients wait at intake at peak`
+    : stateIndex === 1 ? "Let patients check in once"
+    : result ? `${queueReduction} fewer patients waiting at peak intake`
+    : stateIndex === 3 ? `${location.name} still limits flow` : moment.title;
+  const description = stateIndex === 0 ? "Patients repeat their information at registration and intake. See what changes when their information follows them."
+    : stateIndex === 1 ? "One check-in carries the same record into intake. Apply Digital Front Door to compare the same patient journeys."
+    : result ? `Faster intake helps ${gain} more patients finish the full hospital journey. ${constraint.name} remains the constraint.`
+    : moment.copy;
+  const stepButtonLabel = storyComplete ? "Story complete"
+    : story.beat === "materialize" ? `Apply ${LEVER_META[cycle.lever].name}`
+    : story.beat === "resolve" ? (result ? `Inspect ${constraint.name.toLowerCase()}` : "Inspect next constraint")
+    : `Preview ${LEVER_META[nextCycle?.lever ?? cycle.lever].name}`;
 
   return (
     <section
@@ -323,17 +331,51 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       data-story-lever={materializingLever ?? railFocusLever}
     >
       <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
-        <div className="twin-command-deck mx-auto max-w-[1240px]">
-          <div className="twin-command-heading">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
-              <span className="twin-disclosure">Illustrative · no patient data</span>
+        <p className="mx-auto mb-2 max-w-[1240px] text-sm text-white/75">Illustrative simulation · No patient data</p>
+        <div className="mx-auto grid max-w-[1240px] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <article className="min-w-0 rounded-2xl border border-white/15 bg-[#102833] p-4 sm:p-6">
+            <p className="text-sm font-semibold text-[var(--color-mint)]">{LEVER_META[railFocusLever].name} · {story.beat === "materialize" ? "Preview" : story.beat === "resolve" ? "Applied" : "Inspect"}</p>
+            <h1 className="mt-2 text-[clamp(1.65rem,3vw,2.5rem)] font-semibold leading-tight">{headline}</h1>
+            <p className="mt-2 text-base text-white/85">{description}</p>
+            <div className="my-4 grid gap-3 border-y border-white/15 py-3 text-sm">
+              {result ? <>
+                <figure><figcaption>Patient intake · patients waiting at peak</figcaption><strong className="text-2xl">{before.stageResults.access.peakQueue} → {location.peakQueue}</strong><p>Average wait {before.stageResults.access.averageWaitHours.toFixed(1)} → {location.averageWaitHours.toFixed(1)} hours</p></figure>
+                <figure><figcaption>Whole hospital · journeys completed</figcaption><strong className="text-2xl">{before.completed} → {scene.simulation.completed} of {SIMULATION_EPISODES}</strong><p>{constraint.name} remaining bottleneck</p></figure>
+                <small>Compared with before Digital Front Door</small>
+              </> : <>
+                <div><span>{location.name} · patients waiting at peak</span><strong className="block text-2xl">{location.peakQueue}</strong><span>Average wait {location.averageWaitHours.toFixed(1)} hours</span></div>
+                <div><span>Whole hospital · journeys completed in {SIMULATION_HORIZON_DAYS} days</span><strong className="block text-2xl">{scene.simulation.completed} of {SIMULATION_EPISODES}</strong><span>System constraint · {constraint.name}</span></div>
+              </>}
             </div>
-            <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
-              Watch the constraint move.
-            </h1>
-          </div>
+            <button type="button" className="button-primary" data-testid="story-next" onClick={stepForward} disabled={storyComplete}>{stepButtonLabel}</button>
+            <p className="mt-2 text-sm text-white/70">{activeLevers.length} of six interventions applied</p>
+          </article>
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-white/15">
+            <p className="bg-[#142d38] px-4 py-2 text-sm">In view · <strong>{location.name}</strong></p>
+        <HospitalCutaway
+          simulation={scene.simulation}
+          baseline={baseline}
+          activeLevers={activeLevers}
+          isPlaying={isPlaying}
+          painPoints={[scene.callout]}
+          activePainPointId={scene.callout.id}
+          constraintLabel={scene.dashboardLabel}
+          materializingLever={scene.materializingLever}
+          storyBeat={story.beat}
+          focusStage={scene.focusStage}
+          focusAnchor={scene.focusAnchor}
+          cameraTarget={scene.focusAnchor}
+          dashboardStage={scene.focusStage}
+          focusLabel={story.beat === "materialize" ? "AI response" : story.beat === "resolve" ? "Operating impact" : scene.dashboardLabel}
+          showCallouts={stateIndex > 3 && showCallouts}
+          className={stateIndex <= 3 ? "cutaway-embedded [&_.cutaway-flow-dashboard]:hidden [&_.cutaway-mobile-focus]:hidden [&_.cutaway-mobile-callouts]:hidden" : "cutaway-embedded"}
+          title="Animated hospital and medical-center cutaway"
+          showHeader={false}
+        />
 
+          </div>
+        </div>
+        <details className="mx-auto mt-3 max-w-[1240px]"><summary className="cursor-pointer py-2">Presentation tools</summary>
           <div className="twin-command-actions">
             <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
               <button type="button" className="button-primary" data-testid="story-play" onClick={toggleGuidedRun}>
@@ -348,17 +390,6 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
                 aria-label="Go back one story beat"
               >
                 ← Back
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-next"
-                onClick={stepForward}
-                disabled={storyComplete}
-                aria-label={stepButtonLabel.replace(/→/u, "").trim()}
-              >
-                <span className="story-next-label-wide">{stepButtonLabel}</span>
-                <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
               </button>
               <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
                 {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
@@ -383,41 +414,15 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
                 className="button-small-ghost"
                 data-testid="story-toggle-callouts"
                 onClick={() => setShowCallouts((current) => !current)}
-                aria-pressed={showCallouts}
+                disabled={stateIndex <= 3}
+                aria-pressed={stateIndex > 3 && showCallouts}
               >
                 {showCallouts ? "Hide explainers" : "Show explainers"}
               </button>
             </div>
 
-            <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
-              <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
-              <span>/ 19 states</span>
-              <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
-            </div>
           </div>
-        </div>
-
-        <HospitalCutaway
-          simulation={scene.simulation}
-          baseline={baseline}
-          activeLevers={activeLevers}
-          isPlaying={isPlaying}
-          painPoints={[scene.callout]}
-          activePainPointId={scene.callout.id}
-          constraintLabel={scene.dashboardLabel}
-          materializingLever={scene.materializingLever}
-          storyBeat={story.beat}
-          focusStage={scene.focusStage}
-          focusAnchor={scene.focusAnchor}
-          cameraTarget={scene.focusAnchor}
-          dashboardStage={scene.focusStage}
-          focusLabel={story.beat === "materialize" ? "AI response" : story.beat === "resolve" ? "Operating impact" : scene.dashboardLabel}
-          showCallouts={showCallouts}
-          className="cutaway-embedded mt-2"
-          title="Animated hospital and medical-center cutaway"
-          showHeader={false}
-        />
-
+        </details>
         <div className="twin-lever-rail twin-lever-rail-immersive mx-auto mt-4 max-w-[1240px]" aria-label="Jump to a transformation lever">
           {LEVER_SEQUENCE.map((lever) => {
             const item = LEVER_META[lever];
