@@ -455,6 +455,9 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
               {hasResult && (
                 <div className="mt-3 border-t border-[#bdcebd] pt-3 text-base leading-snug">
                   <p className="font-semibold">{metric.measure === "stage-average-wait" ? `About ${Math.round(Math.abs(afterValue - beforeValue))}` : number(Math.abs(afterValue - beforeValue))} {afterValue < beforeValue ? "fewer" : "more"} {metricUnit}{metric.measure === "stage-average-wait" ? " on average" : ""}.</p>
+                  <p className="mt-3"><strong>Completed journeys by day {SIMULATION_HORIZON_DAYS}</strong></p>
+                  <p className="mt-1 tabular-nums">Before {before.completed} · After {after.completed} of {SIMULATION_EPISODES}</p>
+                  <p className="mt-1">{after.completed === before.completed ? "The same number of patients finished" : `${Math.abs(after.completed - before.completed)} ${after.completed > before.completed ? "more" : "fewer"} patients finished`} the full journey. {cycle.lever === "front-door" ? "Getting through intake sooner still leaves patients waiting for scans and results." : "A faster step can send more patients into a queue elsewhere before they finish care."}</p>
                   <p className="mt-2"><strong>Still limiting flow</strong> · {constraint.name}. At its busiest, {constraint.peakQueue} patients are waiting there.</p>
                 </div>
               )}
