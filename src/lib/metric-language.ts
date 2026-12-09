@@ -31,10 +31,10 @@ function withUnit(value: number, singular: string, plural: string) {
 }
 
 /** "57 hrs", "7.1 days", "311" — waits of two days or more read as days. */
-export function formatHumanValue(measure: HospitalStoryMetricMeasure, value: number) {
+export function formatHumanValue(measure: HospitalStoryMetricMeasure, value: number, unitStyle: "short" | "long" = "short") {
   if (measure === "stage-average-wait") {
     if (value >= DAYS_THRESHOLD_HOURS) return withUnit(roundToTenth(value / HOURS_PER_DAY), "day", "days");
-    return withUnit(Math.round(value), "hr", "hrs");
+    return unitStyle === "long" ? withUnit(Math.round(value), "hour", "hours") : withUnit(Math.round(value), "hr", "hrs");
   }
   if (measure === "median-journey") return withUnit(roundToTenth(value), "day", "days");
   return String(Math.round(value));

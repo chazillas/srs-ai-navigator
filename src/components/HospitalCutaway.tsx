@@ -8,6 +8,7 @@ import {
   type StageId,
 } from "@/lib/hospital-sim";
 import type { HospitalStoryBeat } from "@/lib/hospital-story";
+import { IntakeLocatorPlan } from "@/components/IntakeLocatorPlan";
 import { CutawayScene2D } from "@/components/CutawayScene2D";
 import {
   latchRendererFallback,
@@ -87,6 +88,8 @@ export type HospitalCutawayProps = {
   /** When false, the narrative explainer callout cards are hidden while the
    * simulation itself (congestion, camera, metrics) keeps running. */
   showCallouts?: boolean;
+  /** Departments marked on the intake slip's companion map. */
+  locatorStages?: readonly StageId[];
 };
 
 type SceneStyle = CSSProperties & Record<`--${string}`, string | number>;
@@ -305,6 +308,7 @@ export function HospitalCutaway({
   dashboardStage,
   focusLabel,
   showCallouts = true,
+  locatorStages,
 }: HospitalCutawayProps) {
   const descriptionId = useId();
   const [rendererMode, setRendererMode] = useState<HospitalRendererMode>(resolveHospitalRendererMode);
@@ -373,7 +377,7 @@ export function HospitalCutaway({
   const constraintAnchor = explicitFocusAnchor ?? storyFocus?.anchor ?? systemConstraintAnchor;
   const focusStage = explicitFocusStage ?? storyFocus?.stage ?? constraintStage;
   const focusVisualState = (storyFocus ? visualStateById.get(storyFocus.id) : undefined) ?? "constraint";
-  const cameraPoseId: WorldPoseId = storyBeat === "surface"
+  const cameraPoseId: WorldPoseId = locatorStages || storyBeat === "surface"
     ? "overview"
     : isAutomationFocused(primaryPainPoint, materializingLever)
       ? "automation"
@@ -442,12 +446,10 @@ export function HospitalCutaway({
       >
         <div className="cutaway-world">
           {rendererMode === "2d" ? (
-            <CutawayScene2D visualSet={visualSet} />
+            locatorStages ? <IntakeLocatorPlan /> : <CutawayScene2D visualSet={visualSet} />
           ) : (
             <SceneErrorBoundary key={sceneAttempt} onError={fallbackTo2D}>
-              {/* Plain dark backdrop while the 3D chunk loads — no legacy
-                  raster or 2D actors flashing before the canvas paints. */}
-              <Suspense fallback={<div className="cutaway-raster" aria-hidden="true" />}>
+              <Suspense fallback={locatorStages ? <IntakeLocatorPlan /> : <div className="cutaway-raster" aria-hidden="true" />}>
                 <CutawayScene3D
                   tier={rendererMode}
                   poseId={cameraPoseId}
@@ -469,6 +471,15 @@ export function HospitalCutaway({
             </SceneErrorBoundary>
           )}
 
+          {showCallouts && locatorStages?.map((stage) => {
+            const position = projected(stage, STAGE_ANCHORS[stage].anchor);
+            return (
+              <span key={stage} className="slip-map-pin" data-stage={stage} aria-hidden="true"
+                style={{ left: `${position.x}%`, top: `${position.y}%` }}>
+                {stage === "access" ? simulation.stageResults[stage].shortName : simulation.stageResults[stage].name}
+              </span>
+            );
+          })}
           <div className="cutaway-zone-labels" aria-hidden="true">
             {ZONE_LABELS.map((zone) => {
               // In 3D, hide a label once the camera's fade ceiling drops its
@@ -512,7 +523,7 @@ export function HospitalCutaway({
           </div>
 
           <div className="cutaway-callout-layer">
-            {(showCallouts ? foregroundPainPoints : []).map((painPoint) => {
+            {(showCallouts && !locatorStages ? foregroundPainPoints : []).map((painPoint) => {
               const card = painPoint.callout ?? defaultCallout(painPoint.anchor);
               const visualState = visualStateById.get(painPoint.id) ?? "pressure";
               const resolved = visualState === "resolved";
@@ -614,7 +625,7 @@ export function HospitalCutaway({
       </section>
 
       <div className="cutaway-mobile-callouts" aria-label="Current hospital pain points">
-        {(showCallouts ? mobilePainPoints : []).map((painPoint) => (
+        {(showCallouts && !locatorStages ? mobilePainPoints : []).map((painPoint) => (
           <PainPointCard
             key={painPoint.id}
             painPoint={painPoint}
@@ -626,7 +637,9 @@ export function HospitalCutaway({
       </div>
 
       <p id={descriptionId} className="cutaway-sr-only">
-        A moving cutaway view of a regional medical center shows the parking and valet approach, patient arrivals,
+        {locatorStages ? (
+          <>Hospital locator. {locatorStages.map((stage) => simulation.stageResults[stage].name).join(" and ")}.</>
+        ) : <>A moving cutaway view of a regional medical center shows the parking and valet approach, patient arrivals,
         an ambulance entering emergency care, diagnostic imaging, robotic operating rooms, inpatient beds,
         caregivers, patients, and discharge flow. The current simulation has {simulation.completed} completed
         episodes, a median journey of {simulation.medianJourneyDays} days from arrival to home, and {simulation.administrativeTouches}{" "}
@@ -635,7 +648,7 @@ export function HospitalCutaway({
         {primaryPainPoint ? ` The foreground ${focusVisualState} is: ${primaryPainPoint.title} ${primaryPainPoint.detail}` : ""}{" "}
         Active AI levers are
         {activeNames.length ? ` ${activeNames.join(", ")}.` : " none."} Motion is illustrative; performance is
-        communicated by the simulation metrics and queue callouts, not animation speed.
+        communicated by the simulation metrics and queue callouts, not animation speed.</>}
       </p>
     </section>
   );

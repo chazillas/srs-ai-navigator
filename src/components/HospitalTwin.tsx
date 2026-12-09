@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { IntakeSlip } from "@/components/IntakeSlip";
 import type { CSSProperties } from "react";
 import {
   HospitalCutaway,
@@ -186,6 +187,10 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   const [isStageMode, setIsStageMode] = useState(false);
   const [showCallouts, setShowCallouts] = useState(true);
   const interactionLockUntil = useRef(0);
+  const slipFocus = useRef<HTMLHeadingElement>(null);
+  const toolsMenu = useRef<HTMLDetailsElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const focusOnStep = useRef(false);
   const baseline = useMemo(() => simulateHospital([]), []);
   const cycle = currentHospitalStoryCycle(story) ?? HOSPITAL_STORYBOARD[0];
   const cycleIndex = HOSPITAL_STORYBOARD.indexOf(cycle);
@@ -208,6 +213,14 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   const evidenceAligned = story.beat === "resolve"
     || scene.pressure.evidenceBasis !== "simulation-constraint"
     || scene.pressure.stage === scene.simulation.constraint;
+
+  const slipPhase = cycle.lever === "front-door" && story.beat !== "reveal" ? story.beat : undefined;
+
+  useEffect(() => {
+    if (!focusOnStep.current) return;
+    focusOnStep.current = false;
+    (slipFocus.current ?? nextButton.current)?.focus();
+  }, [stateIndex]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -256,15 +269,20 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   }
 
   function stepForward() {
-    guardInteraction(() => {
+    function advance() {
       setIsPlaying(false);
+      focusOnStep.current = Boolean(slipPhase);
       setStory((current) => advanceHospitalStory(current));
-    });
+    }
+    if (slipPhase) advance();
+    else guardInteraction(advance);
   }
 
   function stepBack() {
     guardInteraction(() => {
       setIsPlaying(false);
+      focusOnStep.current = Boolean(slipPhase) || stateIndex === 3;
+      if (toolsMenu.current) toolsMenu.current.open = false;
       setStory((current) => retreatHospitalStory(current));
     });
   }
@@ -272,6 +290,10 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
   function replayCycle() {
     setIsPlaying(false);
     const replayIndex = cycleIndex <= 0 ? 0 : cycleIndex * 3;
+    if (slipPhase && replayIndex !== stateIndex) {
+      focusOnStep.current = true;
+      if (toolsMenu.current) toolsMenu.current.open = false;
+    }
     setStory(cloneCanonicalState(replayIndex));
   }
 
@@ -279,11 +301,15 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
     setIsPlaying(false);
     const targetCycle = HOSPITAL_STORYBOARD.findIndex((candidate) => candidate.lever === lever);
     const targetIndex = targetCycle <= 0 ? 0 : targetCycle * 3;
+    if (targetIndex !== stateIndex) focusOnStep.current = true;
+    else (slipFocus.current ?? nextButton.current)?.focus();
     setStory(cloneCanonicalState(targetIndex));
   }
 
   function reset() {
     setIsPlaying(false);
+    focusOnStep.current = true;
+    if (toolsMenu.current) toolsMenu.current.open = false;
     setStory(cloneCanonicalState(0));
   }
 
@@ -310,9 +336,76 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
           ? "Story complete"
           : `Deploy ${LEVER_META[nextCycle?.lever ?? cycle.lever].name} →`;
 
+  const stateCount = (
+    <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
+      <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
+      <span>/ 19{slipPhase ? "" : " states"}</span>
+      <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
+    </div>
+  );
+
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
+      <button type="button" className={slipPhase ? "button-small-ghost" : "button-primary"} data-testid="story-play" onClick={toggleGuidedRun}>
+        {isPlaying ? "Pause guided demo" : storyComplete ? "Replay guided demo" : "Run guided demo"}
+      </button>
+      <button
+        type="button"
+        className="button-small-ghost"
+        data-testid="story-back"
+        onClick={stepBack}
+        disabled={stateIndex <= 0}
+        aria-label="Go back one story beat"
+      >
+        ← Back
+      </button>
+      {!slipPhase && (
+        <button
+          type="button"
+          className="button-small-ghost"
+          ref={nextButton}
+          data-testid="story-next"
+          onClick={stepForward}
+          disabled={storyComplete}
+          aria-label={stepButtonLabel.replace(/→/u, "").trim()}
+        >
+          {stepButtonLabel}
+        </button>
+      )}
+      <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
+        {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
+      </button>
+      <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
+        Replay cycle
+      </button>
+      <button
+        type="button"
+        className="button-small-ghost"
+        data-testid="story-stage-mode"
+        onClick={() => setIsStageMode((current) => !current)}
+        aria-pressed={isStageMode}
+      >
+        {isStageMode ? "Exit stage" : "Stage view"}
+      </button>
+      <button type="button" className="button-small-ghost" data-testid="story-reset" onClick={reset} disabled={stateIndex <= 0}>
+        Reset
+      </button>
+      <button
+        type="button"
+        className="button-small-ghost"
+        data-testid="story-toggle-callouts"
+        onClick={() => setShowCallouts((current) => !current)}
+        aria-pressed={showCallouts}
+      >
+        {showCallouts ? "Hide explainers" : "Show explainers"}
+      </button>
+    </div>
+  );
+
   return (
     <section
       className="twin-shell bg-[var(--color-night)] text-white"
+      data-intake-slip={slipPhase ? "true" : undefined}
       data-story-beat={story.beat}
       data-story-index={stateIndex}
       data-story-state-id={story.stateId}
@@ -323,100 +416,65 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       data-story-lever={materializingLever ?? railFocusLever}
     >
       <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
-        <div className="twin-command-deck mx-auto max-w-[1240px]">
+        <div className={slipPhase ? "slip-command" : "twin-command-deck mx-auto max-w-[1240px]"}>
           <div className="twin-command-heading">
             <div className="flex flex-wrap items-center gap-3">
               <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
-              <span className="twin-disclosure">Illustrative · no patient data</span>
+              <span className="twin-disclosure">{slipPhase ? "Illustrative simulation" : "Illustrative · no patient data"}</span>
             </div>
-            <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
+            {!slipPhase && <h1 className="mt-2 text-[clamp(1.8rem,3vw,3rem)] font-semibold leading-none tracking-[-0.05em] text-white">
               Watch the constraint move.
-            </h1>
+            </h1>}
           </div>
 
-          <div className="twin-command-actions">
-            <div className="flex flex-wrap items-center gap-2" aria-label="Simulation controls">
-              <button type="button" className="button-primary" data-testid="story-play" onClick={toggleGuidedRun}>
-                {isPlaying ? "Pause guided demo" : storyComplete ? "Replay guided demo" : "Run guided demo"}
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-back"
-                onClick={stepBack}
-                disabled={stateIndex <= 0}
-                aria-label="Go back one story beat"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-next"
-                onClick={stepForward}
-                disabled={storyComplete}
-                aria-label={stepButtonLabel.replace(/→/u, "").trim()}
-              >
-                <span className="story-next-label-wide">{stepButtonLabel}</span>
-                <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
-                {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-replay" onClick={replayCycle}>
-                Replay cycle
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-stage-mode"
-                onClick={() => setIsStageMode((current) => !current)}
-                aria-pressed={isStageMode}
-              >
-                {isStageMode ? "Exit stage" : "Stage view"}
-              </button>
-              <button type="button" className="button-small-ghost" data-testid="story-reset" onClick={reset} disabled={stateIndex <= 0}>
-                Reset
-              </button>
-              <button
-                type="button"
-                className="button-small-ghost"
-                data-testid="story-toggle-callouts"
-                onClick={() => setShowCallouts((current) => !current)}
-                aria-pressed={showCallouts}
-              >
-                {showCallouts ? "Hide explainers" : "Show explainers"}
-              </button>
-            </div>
+          <div className={slipPhase ? "slip-command-actions" : "twin-command-actions"}>
+            {slipPhase && stateCount}
+            {slipPhase ? (
+              <details ref={toolsMenu} className="slip-tools" onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }} onBlur={(event) => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}>
+                <summary aria-label="Presentation controls">Controls</summary>
+                {controls}
+              </details>
+            ) : controls}
 
-            <div className="twin-step-count" aria-label={`Story state ${stateIndex + 1} of 19. ${beatLabel[story.beat]}.`}>
-              <strong>{String(stateIndex + 1).padStart(2, "0")}</strong>
-              <span>/ 19 states</span>
-              <em>{beatLabel[story.beat].replace(/^\d+ · /, "")}</em>
-            </div>
+            {!slipPhase && stateCount}
           </div>
         </div>
 
-        <HospitalCutaway
-          simulation={scene.simulation}
-          baseline={baseline}
-          activeLevers={activeLevers}
-          isPlaying={isPlaying}
-          painPoints={[scene.callout]}
-          activePainPointId={scene.callout.id}
-          constraintLabel={scene.dashboardLabel}
-          materializingLever={scene.materializingLever}
-          storyBeat={story.beat}
-          focusStage={scene.focusStage}
-          focusAnchor={scene.focusAnchor}
-          cameraTarget={scene.focusAnchor}
-          dashboardStage={scene.focusStage}
-          focusLabel={story.beat === "materialize" ? "AI response" : story.beat === "resolve" ? "Operating impact" : scene.dashboardLabel}
-          showCallouts={showCallouts}
-          className="cutaway-embedded mt-2"
-          title="Animated hospital and medical-center cutaway"
-          showHeader={false}
-        />
+        <div className={slipPhase ? "slip-layout" : undefined}>
+          {slipPhase && <IntakeSlip phase={slipPhase} baseline={baseline} simulation={scene.simulation}
+            focusTarget={slipFocus} onAdvance={stepForward} />}
+          <div className={slipPhase ? "slip-locator" : undefined}>
+            {slipPhase && <h2 className="slip-map-heading">Hospital map</h2>}
+            <HospitalCutaway
+              simulation={scene.simulation}
+              baseline={baseline}
+              activeLevers={activeLevers}
+              isPlaying={isPlaying}
+              painPoints={[scene.callout]}
+              activePainPointId={scene.callout.id}
+              constraintLabel={scene.dashboardLabel}
+              materializingLever={scene.materializingLever}
+              storyBeat={story.beat}
+              focusStage={scene.focusStage}
+              focusAnchor={scene.focusAnchor}
+              cameraTarget={scene.focusAnchor}
+              dashboardStage={scene.focusStage}
+              focusLabel={story.beat === "materialize" ? "AI response" : story.beat === "resolve" ? "Operating impact" : scene.dashboardLabel}
+              locatorStages={slipPhase ? (slipPhase === "resolve" ? ["access", scene.simulation.constraint] : ["access"]) : undefined}
+              showCallouts={showCallouts}
+              className="cutaway-embedded mt-2"
+              title="Animated hospital and medical-center cutaway"
+              showHeader={false}
+            />
+          </div>
+        </div>
 
         <div className="twin-lever-rail twin-lever-rail-immersive mx-auto mt-4 max-w-[1240px]" aria-label="Jump to a transformation lever">
           {LEVER_SEQUENCE.map((lever) => {
@@ -468,8 +526,9 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
         </div>
 
         <p className="sr-only" aria-live="polite">
-          {beatLabel[story.beat]}. {moment.title} {scene.callout.value ? `${scene.callout.value}.` : ""} {activeLevers.length} levers active.
-          Current focus: {scene.pressure.title} Modeled system constraint: {scene.simulation.stageResults[scene.simulation.constraint].name}.
+          {slipPhase ? `Intake slip. ${beatLabel[story.beat]}. Story state ${stateIndex + 1} of 19.` : <>
+            {beatLabel[story.beat]}. {moment.title} {scene.callout.value ? `${scene.callout.value}.` : ""} {activeLevers.length} levers active.
+            Current focus: {scene.pressure.title} Modeled system constraint: {scene.simulation.stageResults[scene.simulation.constraint].name}.</>}
         </p>
       </div>
     </section>
