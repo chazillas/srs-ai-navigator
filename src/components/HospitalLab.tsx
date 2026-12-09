@@ -18,8 +18,8 @@ export function HospitalLab({ onNavigate }: { onNavigate: (view: View) => void }
       <section className="lab-mode-bar bg-[var(--color-night)] text-white">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-1 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
           <div>
-            <span>Hospital flow lab</span>
-            <strong>{mode === "twin" ? "System view" : "Decision drill-down"}</strong>
+            <span>Hospital flow</span>
+            <strong>{mode === "twin" ? "Simulation" : "Decision drill-down"}</strong>
           </div>
           <div className="lab-mode-tabs" role="tablist" aria-label="Hospital lab mode">
             <button
@@ -29,7 +29,7 @@ export function HospitalLab({ onNavigate }: { onNavigate: (view: View) => void }
               aria-controls="hospital-twin-panel"
               onClick={() => selectMode("twin")}
             >
-              Hospital twin
+              System view
             </button>
             <button
               type="button"

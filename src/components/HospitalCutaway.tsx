@@ -134,7 +134,7 @@ const ZONE_LABELS = [
   { id: "robotics", label: "Robotic ORs", x: 55, y: 29.5, floorY: 13.5 },
   { id: "recovery", label: "Recovery + beds", x: 76, y: 36, floorY: 18 },
   { id: "emergency", label: "ED + EMS", x: 13, y: 38, floorY: 0 },
-  { id: "arrivals", label: "Valet + arrivals", x: 41, y: 73, floorY: 0 },
+  { id: "arrivals", label: "Patient intake", x: 41, y: 73, floorY: 0 },
 ] as const;
 
 function clampPosition(value: number) {
@@ -471,6 +471,11 @@ export function HospitalCutaway({
 
           <div className="cutaway-zone-labels" aria-hidden="true">
             {ZONE_LABELS.map((zone) => {
+              const visible = zone.id === "arrivals"
+                || (zone.id === "imaging" && (focusStage === "diagnosis" || activeSet.has("diagnosis")))
+                || (zone.id === "robotics" && (focusStage === "robotics" || activeSet.has("robotics")))
+                || (zone.id === "recovery" && (focusStage === "care" || activeSet.has("longitudinal")));
+              if (!visible) return null;
               // In 3D, hide a label once the camera's fade ceiling drops its
               // floor — the floor itself fades, so its label shouldn't linger.
               // (2D has no floor fade, so every label stays.)
@@ -490,6 +495,7 @@ export function HospitalCutaway({
 
           <div className="cutaway-lever-layer" aria-label="AI lever locations">
             {LEVER_SEQUENCE.map((lever) => {
+              if (!activeSet.has(lever) && lever !== materializingLever) return null;
               const beacon = projected(LEVER_WORLD_ANCHORS[lever], LEVER_BEACONS[lever]);
               const active = activeSet.has(lever);
               const materializing = materializingLever === lever;
@@ -559,6 +565,7 @@ export function HospitalCutaway({
         ) : null}
       </div>
 
+      <details className="lab-all-measures"><summary>View all measures</summary>
       <section className="cutaway-flow-dashboard" aria-label="Patient flow dashboard">
         <header className="cutaway-flow-dashboard-header">
           <div>
@@ -612,6 +619,8 @@ export function HospitalCutaway({
           </div>
         </dl>
       </section>
+
+      </details>
 
       <div className="cutaway-mobile-callouts" aria-label="Current hospital pain points">
         {(showCallouts ? mobilePainPoints : []).map((painPoint) => (
