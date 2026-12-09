@@ -71,6 +71,30 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/out-001
+      - uses: actions/checkout@v4
+        with:
+          ref: 5da48805899a88988bcbcd1e2208b913a6920b4b
+          path: ux-1-source
+          persist-credentials: false
+      - name: Build UX 1 preview
+        working-directory: ux-1-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/ux-1
+      - uses: actions/checkout@v4
+        with:
+          ref: c3241c8ffa81ac26cbdbaaea975f1cfa7be907f7
+          path: ux-2-source
+          persist-credentials: false
+      - name: Build UX 2 preview
+        working-directory: ux-2-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/ux-2
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -248,3 +272,40 @@ jobs:
           JS
       - name: Verify guided navigation and presenter links on candidate
         run: node tests/presenter-link.cjs
+
+  ux-review:
+    name: UX ${{ matrix.slot }} acceptance
+    needs: deploy
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slot: 1
+            sha: 5da48805899a88988bcbcd1e2208b913a6920b4b
+          - slot: 2
+            sha: c3241c8ffa81ac26cbdbaaea975f1cfa7be907f7
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}ux-${{ matrix.slot }}/
+      EXPECTED_SHA: ${{ matrix.sha }}
+      NODE_PATH: /tmp/presenter/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - name: Check deployed candidate revision
+        run: |
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID&attempt=$GITHUB_RUN_ATTEMPT")
+          echo "Expected $EXPECTED_SHA, received $actual"
+          test "$actual" = "$EXPECTED_SHA"
+      - run: node tests/ux-acceptance.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-${{ matrix.slot }}-evidence-${{ github.run_attempt }}
+          path: ux-evidence/
