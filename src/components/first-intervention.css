@@ -1,0 +1,12 @@
+.first-lab-layout{max-width:1240px;margin:12px auto;display:grid;grid-template-columns:minmax(275px,2fr) minmax(0,3fr);gap:14px;align-items:stretch}
+.first-lab-card,.first-lab-map{min-width:0;background:#102832;border:1px solid #31525b;border-radius:16px;overflow:hidden}
+.first-lab-card{grid-area:1/1;padding:clamp(18px,2vw,32px)}
+.first-phase,.first-map-label{color:#99e6d0;font-size:.9rem;font-weight:650}
+.first-lab-card h1{font-size:clamp(1.8rem,3vw,2.75rem);line-height:1.08;margin:.55em 0 .35em;letter-spacing:-.035em}
+.first-lab-card p{color:#d1e0e4;line-height:1.45}
+.first-lab-card dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-block:1px solid #41606a;padding:14px 0;margin:18px 0 10px}
+.first-lab-card dt,.first-lab-card dl span{font-size:.85rem;line-height:1.25}.first-lab-card dd{font-size:clamp(1.75rem,2.4vw,2.35rem);font-weight:650;font-variant-numeric:tabular-nums}.first-lab-card dd small{font-size:.65em;color:#acbfca}
+.first-lab-card .first-wait{font-size:.9rem;margin-bottom:16px}.first-lab-card button{min-height:44px}
+.first-lab-map{grid-area:1/2;position:relative}.first-map-label{padding:10px 18px;background:#143740}.first-lab-map .hospital-cutaway{margin:0;border:none}.first-lab-map .cutaway-scene{min-height:250px;height:clamp(270px,34vw,430px)}.first-lab-map .cutaway-flow-dashboard,.first-lab-map .cutaway-mobile-focus,.first-lab-map .cutaway-mobile-callouts{display:none}
+.first-lab-layout>.twin-command-deck{grid-column:1/-1;grid-row:2;width:100%;margin:0}.first-lab-layout .twin-command-heading{display:none}
+@media(max-width:760px){.first-lab-layout{display:flex;flex-direction:column}.first-lab-card{order:0}.first-lab-map{order:1}.first-lab-layout>.twin-command-deck{order:2}.first-lab-map .cutaway-scene{height:260px;min-height:200px}}
