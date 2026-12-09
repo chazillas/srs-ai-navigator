@@ -323,8 +323,43 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
       data-story-lever={materializingLever ?? railFocusLever}
     >
       <div className="mx-auto max-w-[1440px] px-5 pb-20 pt-2 sm:px-8 lg:px-12 lg:pb-24 lg:pt-2">
+        {stateIndex <= 3 && (
+          <article aria-label="Patient journey" className="mx-auto my-3 grid max-w-[1240px] gap-5 rounded-2xl border border-white/20 bg-[#102c30] p-5 sm:p-7 md:grid-cols-[3fr_2fr]">
+            <div>
+              <p className="eyebrow text-[var(--color-mint)]">Hospital lab · {["Patient intake", "Intervention preview", "Applied change", "Next constraint"][stateIndex]}</p>
+              <h1 className="my-3 text-3xl font-semibold leading-tight">{[
+                "Why does check-in take so long?",
+                "One intake record follows the patient",
+                "Less time waiting at intake",
+                scene.simulation.stageResults[scene.simulation.constraint].name + " limits the next journey",
+              ][stateIndex]}</h1>
+              <p className="max-w-xl text-white/85">{[
+                "A patient gives their details at check-in, then has to repeat them at the next handoff. Other arrivals wait while staff re-enter the answers.",
+                "Staff capture the details once and share the same record with the next team. Apply this change to replay the same arrivals.",
+                "With a shared record, staff can move patients through intake sooner. Follow the patients downstream to see where the queue persists.",
+                "Patients who clear intake still need capacity downstream. Inspect the highlighted stage in the hospital below.",
+              ][stateIndex]}</p>
+              <button type="button" className="button-primary mt-4" data-testid="story-next" onClick={stepForward}>
+                {["Preview one check-in", "Apply shared intake", "Inspect next constraint", stepButtonLabel.replace(/→/u, "").trim()][stateIndex]} →
+              </button>
+            </div>
+            <section aria-label="Simulation measurement" className="rounded-xl border border-white/15 bg-black/15 p-4">
+              <p className="eyebrow text-[var(--color-mint)]">Simulation measurement</p>
+              <p className="mt-3">Average intake wait in hours</p>
+              <strong className="text-3xl">{baseline.stageResults.access.averageWaitHours.toFixed(1)}{stateIndex >= 2 && <> → {scene.simulation.stageResults.access.averageWaitHours.toFixed(1)}</>}</strong>
+              {stateIndex >= 2 && (
+                <div className="mt-3 space-y-2 border-t border-white/15 pt-3">
+                  <p>{(baseline.stageResults.access.averageWaitHours - scene.simulation.stageResults.access.averageWaitHours).toFixed(1)} fewer hours at intake on average</p>
+                  <p>Completed journeys: {baseline.completed} → {scene.simulation.completed} ({scene.simulation.completed - baseline.completed} more)</p>
+                  <p>Still limiting flow: <strong>{scene.simulation.stageResults[scene.simulation.constraint].name}</strong> · {scene.simulation.stageResults[scene.simulation.constraint].peakQueue} patients waiting at peak</p>
+                </div>
+              )}
+              <small className="mt-3 block text-white/70">{SIMULATION_EPISODES} synthetic journeys · {SIMULATION_HORIZON_DAYS}-day simulation</small>
+            </section>
+          </article>
+        )}
         <div className="twin-command-deck mx-auto max-w-[1240px]">
-          <div className="twin-command-heading">
+          <div className={stateIndex <= 3 ? "hidden" : "twin-command-heading"}>
             <div className="flex flex-wrap items-center gap-3">
               <p className="eyebrow text-[var(--color-mint)]">Hospital operating twin</p>
               <span className="twin-disclosure">Illustrative · no patient data</span>
@@ -349,7 +384,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
               >
                 ← Back
               </button>
-              <button
+              {stateIndex > 3 && (<button
                 type="button"
                 className="button-small-ghost"
                 data-testid="story-next"
@@ -359,7 +394,7 @@ export function HospitalTwin({ onOpenCase }: { onOpenCase: () => void }) {
               >
                 <span className="story-next-label-wide">{stepButtonLabel}</span>
                 <span className="story-next-label-compact" aria-hidden="true">Next beat →</span>
-              </button>
+              </button>)}
               <button type="button" className="button-small-ghost" data-testid="story-copy-link" onClick={copyBeatLink}>
                 {copiedBeat === stateIndex ? "Link copied" : "Copy beat link"}
               </button>
