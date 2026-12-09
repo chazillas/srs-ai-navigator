@@ -131,6 +131,18 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/cedar
+      - uses: actions/checkout@v4
+        with:
+          ref: 4c24f7fe2039bb0eea0cee67ed246a279e13e9f5
+          path: paul-003-source
+          persist-credentials: false
+      - name: Build paul-003
+        working-directory: paul-003-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/paul-003
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -383,4 +395,33 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: consult-${{ matrix.slot }}-evidence-${{ github.run_attempt }}
+          path: ux-evidence/
+
+  paul-003-review:
+    name: PAUL-003 independent staging acceptance
+    needs: deploy
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}paul-003/
+      EXPECTED_SHA: 4c24f7fe2039bb0eea0cee67ed246a279e13e9f5
+      NODE_PATH: /tmp/presenter/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - name: Check deployed candidate revision
+        run: |
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID&attempt=$GITHUB_RUN_ATTEMPT")
+          echo "Expected $EXPECTED_SHA, received $actual"
+          test "$actual" = "$EXPECTED_SHA"
+      - run: node tests/paul-003-acceptance.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consult-paul-003-evidence-${{ github.run_attempt }}
           path: ux-evidence/
