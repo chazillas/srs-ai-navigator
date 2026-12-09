@@ -95,6 +95,42 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/ux-2
+      - uses: actions/checkout@v4
+        with:
+          ref: ccaa0ee881ea94f6486c3566392ca88ecf7a8fd8
+          path: consult-amber-source
+          persist-credentials: false
+      - name: Build amber
+        working-directory: consult-amber-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/amber
+      - uses: actions/checkout@v4
+        with:
+          ref: 3ac2e9e007219ee646d1fbccec64cd8bb44b978f
+          path: consult-birch-source
+          persist-credentials: false
+      - name: Build birch
+        working-directory: consult-birch-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/birch
+      - uses: actions/checkout@v4
+        with:
+          ref: 441a4efc189190fcf7af5835c95b98c157031757
+          path: consult-cedar-source
+          persist-credentials: false
+      - name: Build cedar
+        working-directory: consult-cedar-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/cedar
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -308,4 +344,43 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ux-${{ matrix.slot }}-evidence-${{ github.run_attempt }}
+          path: ux-evidence/
+
+  consult-review:
+    name: Consult ${{ matrix.slot }} acceptance
+    needs: deploy
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slot: amber
+            sha: ccaa0ee881ea94f6486c3566392ca88ecf7a8fd8
+          - slot: birch
+            sha: 3ac2e9e007219ee646d1fbccec64cd8bb44b978f
+          - slot: cedar
+            sha: 441a4efc189190fcf7af5835c95b98c157031757
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}${{ matrix.slot }}/
+      EXPECTED_SHA: ${{ matrix.sha }}
+      NODE_PATH: /tmp/presenter/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - name: Check deployed candidate revision
+        run: |
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID&attempt=$GITHUB_RUN_ATTEMPT")
+          echo "Expected $EXPECTED_SHA, received $actual"
+          test "$actual" = "$EXPECTED_SHA"
+      - run: node tests/consult-acceptance.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consult-${{ matrix.slot }}-evidence-${{ github.run_attempt }}
           path: ux-evidence/
