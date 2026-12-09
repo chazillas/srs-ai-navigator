@@ -142,7 +142,7 @@ jobs:
           npm ci
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
-          mv dist ../dist/paul-003
+          mv dist ../dist/willow
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -403,7 +403,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble
     env:
-      APP_URL: ${{ needs.deploy.outputs.url }}paul-003/
+      APP_URL: ${{ needs.deploy.outputs.url }}willow/
       EXPECTED_SHA: 4c24f7fe2039bb0eea0cee67ed246a279e13e9f5
       NODE_PATH: /tmp/presenter/node_modules
     steps:
