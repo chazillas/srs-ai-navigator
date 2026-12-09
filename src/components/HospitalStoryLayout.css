@@ -1,0 +1,39 @@
+.lab-story-header, .lab-story-layout, .lab-story-options { max-width: 1240px; margin-inline: auto; }
+.lab-story-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .7rem 1.2rem; border-bottom: 1px solid #334951; padding: 1.15rem 0; }
+.lab-story-header h1 { font-size: 1.4rem; font-weight: 650; letter-spacing: -.04em; }
+.lab-story-header span, .lab-map-title span { font-size: .8rem; color: #b4c6ca; }
+.lab-story-header button { margin-left: auto; }
+.lab-story-layout { display: grid; grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr); gap: clamp(1.5rem, 3.5vw, 3.6rem); padding-block: clamp(1.5rem, 3.6vw, 3rem); }
+.lab-story-phase, .lab-map-title { color: #9fe1cf; font-size: .85rem; font-weight: 650; }
+.lab-story-beat { margin-top: 1.4rem; color: #d4e4e6; font-size: .88rem; }
+.lab-story-text h2 { margin-top: .4rem; font-size: clamp(2.05rem, 3.5vw, 3.45rem); font-weight: 600; letter-spacing: -.05em; line-height: 1.05; text-wrap: balance; }
+.lab-story-copy { max-width: 48ch; margin-block: 1rem 1.4rem; color: #d4e4e6; font-size: 1.04rem; line-height: 1.55; }
+.lab-story-actions, .lab-tool-buttons, .lab-story-position { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.lab-story-actions button, .lab-story-position button, .lab-tool-buttons button { min-height: 44px; }
+.lab-story-actions button:disabled, .lab-story-position button:disabled { opacity: .45; }
+.lab-story-position { margin-top: 1rem; }
+.lab-story-position .twin-step-count { display: flex; }
+.lab-story-results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; margin-top: 1.4rem; }
+.lab-story-results figure { margin: 0; border-top: 2px solid #77d9ba; padding: .65rem .7rem; background: #122c34; }
+.lab-story-results figcaption { color: #ace7d5; font-size: .84rem; font-weight: 650; }
+.lab-story-results strong, .lab-story-results b, .lab-story-results span { display: block; }
+.lab-story-results strong { font-size: clamp(1.3rem, 2.1vw, 1.9rem); letter-spacing: -.04em; margin-top: .3rem; }
+.lab-story-results b { margin-top: .7rem; }
+.lab-story-results span { color: #d0dcdf; font-size: .83rem; }
+.lab-story-map { min-width: 0; }
+.lab-map-title { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: .55rem; }
+.lab-story-map .hospital-cutaway.cutaway-embedded { width: 100%; max-width: none; margin: 0; padding: 0; }
+.lab-story-map .cutaway-scene { border-radius: 15px; }
+.lab-story-map .cutaway-zone-labels span { display: inline-block; font-size: .7rem; }
+.lab-all-measures summary, .lab-story-options summary { cursor: pointer; min-height: 44px; padding: .75rem 0; color: #c7dadc; font-weight: 550; font-size: .88rem; }
+.lab-story-map .cutaway-flow-dashboard { display: block; grid-template-columns: none; width: 100%; }
+.lab-story-options { border-block: 1px solid #334951; display: grid; gap: 1.5rem; grid-template-columns: 1fr 1fr; }
+.lab-story-options details[open] { padding-bottom: .8rem; }
+.lab-story-options .twin-lever-rail { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 760px) {
+  .lab-story-layout { grid-template-columns: 1fr; gap: 1.4rem; }
+  .lab-story-options { grid-template-columns: 1fr; gap: 0; }
+  .lab-story-phase { font-size: .8rem; }
+  .lab-story-beat { margin-top: .9rem; }
+  .lab-story-header { padding-block: .7rem; }
+}

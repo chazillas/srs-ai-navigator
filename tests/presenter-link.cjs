@@ -24,6 +24,7 @@ const assert = require('node:assert/strict');
     }
     const readEvidence = tab => tab.locator('.twin-step-count').getAttribute('aria-label');
     const reference = await readEvidence(page);
+    await page.getByText('Presentation tools', {exact:true}).click();
     await page.getByTestId('story-copy-link').click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     assert.equal(copied, base + '#case?beat=19');
