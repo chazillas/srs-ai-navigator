@@ -143,6 +143,18 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/willow
+      - uses: actions/checkout@v4
+        with:
+          ref: b173d42740550495539fb55289729e5bfe371616
+          path: maple-source
+          persist-credentials: false
+      - name: Build maple
+        working-directory: maple-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/maple
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
@@ -425,3 +437,32 @@ jobs:
         with:
           name: consult-paul-003-evidence-${{ github.run_attempt }}
           path: ux-evidence/
+
+  maple-review:
+    name: PAUL-004 independent staging acceptance
+    needs: deploy
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    env:
+      APP_URL: ${{ needs.deploy.outputs.url }}maple/
+      EXPECTED_SHA: b173d42740550495539fb55289729e5bfe371616
+      NODE_PATH: /tmp/presenter/node_modules
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/presenter playwright@1.56.1
+      - name: Check deployed candidate revision
+        run: |
+          actual=$(curl -fsS "${APP_URL}build-sha.txt?run=$GITHUB_RUN_ID&attempt=$GITHUB_RUN_ATTEMPT")
+          echo "Expected $EXPECTED_SHA, received $actual"
+          test "$actual" = "$EXPECTED_SHA"
+      - run: node tests/maple-staging.cjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: consult-maple-evidence-${{ github.run_attempt }}
+          path: maple-evidence/
