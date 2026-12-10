@@ -10,6 +10,7 @@ const NAV: { key: View; label: string }[] = [
 ];
 
 export function Header({ view, onNavigate }: { view: View; onNavigate: (view: View) => void }) {
+  const presenterOpen = view === "case" && new URLSearchParams(window.location.hash.split("?")[1]).has("beat");
   return (
     <header className="app-header sticky top-0 z-50 border-b border-white/10 bg-[rgba(5,18,27,0.94)] text-white backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-5 py-3 sm:px-8 lg:px-12">
@@ -44,7 +45,12 @@ export function Header({ view, onNavigate }: { view: View; onNavigate: (view: Vi
           ))}
         </nav>
 
-        {view === "case" ? <a href="#case?beat=1" className="shrink-0 rounded-full border border-white/25 px-3 py-2 text-xs font-bold text-white">Presenter tools</a> : <button
+        {view === "case" ? <button
+          type="button"
+          aria-pressed={presenterOpen}
+          onClick={() => { window.location.hash = presenterOpen ? "case" : "case?beat=1"; }}
+          className="shrink-0 rounded-full border border-white/25 px-3 py-2 text-xs font-bold text-white"
+        >Presenter tools</button> : <button
           type="button"
           onClick={() => onNavigate("case")}
           className="hidden shrink-0 rounded-full border border-[var(--color-mint)]/50 px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--color-mint)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-night)] sm:block"
