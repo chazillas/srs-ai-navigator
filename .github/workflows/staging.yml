@@ -157,7 +157,7 @@ jobs:
           mv dist ../dist/maple
       - uses: actions/checkout@v4
         with:
-          ref: b7fe86800148ac0e23a73313655dd4df6a78ebee
+          ref: b30c7de2516b653070aeb0a2f2faa08e55c5f3da
           path: aspen-source
           persist-credentials: false
       - name: Build isolated Aspen preview
