@@ -167,6 +167,18 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/aspen
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ff71c43c0137605bd535ce2752fb0bb0a54f8a7
+          path: aspen-full-source
+          persist-credentials: false
+      - name: Build complete Aspen preview
+        working-directory: aspen-full-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/aspen-full
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
