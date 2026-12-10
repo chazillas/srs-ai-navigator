@@ -166,7 +166,7 @@ export const HOSPITAL_STORYBOARD: readonly HospitalStoryCycle[] = [
     intervention: {
       kicker: "AI response materializing",
       title: "Capture context once. Carry it forward.",
-      detail: "When patients call or use chat, the intake team records their details once so scheduling staff can use them at the next step.",
+      detail: "At first contact, intake staff record the patient’s details once so the scheduling team can use them too.",
     },
     resolution: {
       kicker: "Operating impact",
@@ -192,7 +192,7 @@ export const HOSPITAL_STORYBOARD: readonly HospitalStoryCycle[] = [
     intervention: {
       kicker: "AI response materializing",
       title: "Route correctly the first time.",
-      detail: "Before the next handoff, the care team reviews the patient’s history, scans, and readiness together to choose the next diagnostic step.",
+      detail: "Before handoff, the team reviews the patient’s history, scans, and readiness to choose the next diagnostic step.",
     },
     resolution: {
       kicker: "Operating impact",
@@ -244,7 +244,7 @@ export const HOSPITAL_STORYBOARD: readonly HospitalStoryCycle[] = [
     intervention: {
       kicker: "AI response materializing",
       title: "Coordinate the room around the robot.",
-      detail: "Between surgeries, staff coordinate room turnover with the next patient’s readiness. The surgical team makes the clinical decisions.",
+      detail: "Between surgeries, staff coordinate room turnover with patient readiness. The surgical team makes the clinical decisions.",
     },
     resolution: {
       kicker: "Operating impact",
@@ -270,7 +270,7 @@ export const HOSPITAL_STORYBOARD: readonly HospitalStoryCycle[] = [
     intervention: {
       kicker: "AI response materializing",
       title: "Own the next step before discharge.",
-      detail: "Before discharge, the care team names who will arrange follow-up and who will act if the patient needs more help.",
+      detail: "Before discharge, the team names who will arrange follow-up and who will act if the patient needs help.",
     },
     resolution: {
       kicker: "Operating impact",
@@ -296,7 +296,7 @@ export const HOSPITAL_STORYBOARD: readonly HospitalStoryCycle[] = [
     intervention: {
       kicker: "AI response materializing",
       title: "Agents execute. Humans govern.",
-      detail: "When routine tasks move between systems, software agents carry them forward. Designated staff approve decisions that need their judgment.",
+      detail: "Software agents carry routine tasks between systems. Designated staff approve decisions that need their judgment.",
     },
     resolution: {
       kicker: "Operating impact",
