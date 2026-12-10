@@ -155,6 +155,18 @@ jobs:
           npm run build
           git rev-parse HEAD > dist/build-sha.txt
           mv dist ../dist/maple
+      - uses: actions/checkout@v4
+        with:
+          ref: b30c7de2516b653070aeb0a2f2faa08e55c5f3da
+          path: aspen-source
+          persist-credentials: false
+      - name: Build isolated Aspen preview
+        working-directory: aspen-source
+        run: |
+          npm ci
+          npm run build
+          git rev-parse HEAD > dist/build-sha.txt
+          mv dist ../dist/aspen
       - uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages-${{ github.run_attempt }}
