@@ -24,3 +24,22 @@
 .intake-map-marker{position:absolute;z-index:7;transform:translate(-50%,-100%);background:#092c2a;border:2px solid #93ffdc;border-radius:6px;color:white;padding:3px 9px;font-size:13px;font-weight:750;box-shadow:0 3px 12px #041216}
 .intake-map-marker:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#93ffdc;border-bottom:0}
 @media(max-width:780px){.intake-layout{grid-template-columns:1fr;gap:22px;padding-top:18px}.intake-reading td{font-size:24px}.intake-mast h1{max-width:100%}.intake-reading table{margin-top:14px}}
+
+/* Static camera poses from the hospital model keep department locations visible
+   on devices without WebGL. The marker coordinates project each world anchor
+   through the same orthographic camera used to capture its still. */
+.intake-map [data-renderer="2d"] .cutaway-world {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  transform: none;
+  background: #0b2028 url("../assets/intake-cutaway.webp") center / 100% 100% no-repeat;
+}
+.intake-map [data-renderer="2d"][data-focus="diagnosis"] .cutaway-world {
+  background-image: url("../assets/diagnostics-cutaway.webp");
+}
+.intake-map [data-renderer="2d"] .cutaway-world > :not(.intake-map-marker) { display: none; }
+.intake-map [data-renderer="2d"] .cutaway-scene { aspect-ratio: 16 / 9; }
+.intake-map [data-renderer="2d"] .intake-map-marker { left: 50.83% !important; top: 48.91% !important; }
+.intake-map [data-renderer="2d"][data-focus="diagnosis"] .intake-map-marker { left: 47.70% !important; top: 49.49% !important; }
