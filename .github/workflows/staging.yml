@@ -169,7 +169,7 @@ jobs:
           mv dist ../dist/aspen
       - uses: actions/checkout@v4
         with:
-          ref: 528cb6e80ebc8739da15641b8e925df6621f9eec
+          ref: babd396aad81c9b3f64ad50e824bf56cfc4e28a2
           path: aspen-full-source
           persist-credentials: false
       - name: Build complete Aspen preview
