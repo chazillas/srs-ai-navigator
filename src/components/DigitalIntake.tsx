@@ -62,6 +62,8 @@ export function DigitalIntake() {
   const constraintName = departments[after.constraint];
   const locatedTitle = pose === "automation" ? "Administrative handoffs still take staff time."
     : after.constraint === "diagnosis" && before.constraint === "diagnosis" ? "Diagnostics remains the hospital bottleneck."
+    : after.constraint === "robotics" ? "Operating room capacity now limits hospital flow."
+    : after.constraint === "longitudinal" ? "Discharge and follow-up now limit hospital flow."
     : `${constraintName} now limits hospital flow.`;
   const title = located ? locatedTitle : step === 2 ? resultTitle : step === 1 ? `Preview ${name.toLowerCase()}` : "Patients are waiting at intake.";
   const action = step === 0 ? "Preview digital intake" : step === 1 ? `Apply ${name.toLowerCase()}` :
