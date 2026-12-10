@@ -1,0 +1,26 @@
+.intake-lab{max-width:1440px;margin:auto;padding:clamp(20px,3vw,48px);color:#eef6f4}
+.intake-mast{padding-bottom:clamp(18px,2.5vw,36px);border-bottom:1px solid #33454c}
+.intake-mast p,.intake-map figcaption,.intake-reading caption{font-size:12px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.intake-mast p{color:#85dfc3}.intake-mast p span{margin:0 .5em;color:#698188}
+.intake-mast h1{max-width:33ch;font:500 clamp(30px,3.45vw,54px)/1.08 Georgia,serif;letter-spacing:-.035em;margin:12px 0 0}
+.intake-layout{display:grid;grid-template-columns:minmax(310px,.86fr) minmax(0,1.65fr);gap:clamp(22px,3vw,44px);align-items:start;padding-top:24px}
+.intake-reading h2{font-size:clamp(22px,2vw,32px);line-height:1.15;font-weight:700;letter-spacing:-.03em}
+.intake-reading>p,.intake-details p{margin:10px 0;color:#cbd8db;line-height:1.5}
+.intake-reading table{margin-top:18px;width:100%;border-collapse:collapse;text-align:left}
+.intake-reading caption{text-align:left;color:#91b7ac;margin-bottom:8px}
+.intake-reading thead th{color:#b1c3c6;font-size:12px;font-weight:600}
+.intake-reading th,.intake-reading td{padding:7px 5px;border-bottom:1px solid #31474c}
+.intake-reading tbody th{font-size:14px;font-weight:550;width:56%}
+.intake-reading td{font-size:clamp(23px,2.5vw,36px);font-variant-numeric:tabular-nums;font-weight:650;line-height:1.1}
+.intake-reading td:nth-child(3){color:#84e4c5}
+.intake-reading td small{display:block;font-size:12px;font-weight:500;color:#aebfc3}
+.intake-reading .intake-note{font-size:12px;color:#afc0c4}
+.intake-action{background:#8be6c6;color:#082a25;border-radius:8px;font-weight:750;padding:12px 17px;margin:5px 0;cursor:pointer}.intake-action span{margin-left:14px}
+.intake-replay{color:#96e6cc;text-decoration:underline;display:inline-block;padding:10px 0}
+.intake-details{margin-top:12px;font-size:13px;color:#bed2d3}.intake-details summary{cursor:pointer}
+.intake-map{margin:0;min-width:0}.intake-map figcaption{display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px;color:#a7b9bf}.intake-map strong{color:#93e3c8}
+.intake-map .hospital-cutaway{background:none;padding:0;border:0;box-shadow:none}
+.intake-map .cutaway-flow-dashboard,.intake-map .cutaway-mobile-callouts,.intake-map .cutaway-mobile-focus{display:none}
+.intake-map-marker{position:absolute;z-index:7;transform:translate(-50%,-100%);background:#092c2a;border:2px solid #93ffdc;border-radius:6px;color:white;padding:3px 9px;font-size:13px;font-weight:750;box-shadow:0 3px 12px #041216}
+.intake-map-marker:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#93ffdc;border-bottom:0}
+@media(max-width:780px){.intake-layout{grid-template-columns:1fr;gap:22px;padding-top:18px}.intake-reading td{font-size:24px}.intake-mast h1{max-width:100%}.intake-reading table{margin-top:14px}}

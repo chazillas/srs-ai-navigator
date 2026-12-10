@@ -87,6 +87,7 @@ export type HospitalCutawayProps = {
   /** When false, the narrative explainer callout cards are hidden while the
    * simulation itself (congestion, camera, metrics) keeps running. */
   showCallouts?: boolean;
+  departmentMarker?: string;
 };
 
 type SceneStyle = CSSProperties & Record<`--${string}`, string | number>;
@@ -305,6 +306,7 @@ export function HospitalCutaway({
   dashboardStage,
   focusLabel,
   showCallouts = true,
+  departmentMarker,
 }: HospitalCutawayProps) {
   const descriptionId = useId();
   const [rendererMode, setRendererMode] = useState<HospitalRendererMode>(resolveHospitalRendererMode);
@@ -511,6 +513,10 @@ export function HospitalCutaway({
             })}
           </div>
 
+          {departmentMarker && <span className="intake-map-marker" style={{
+            left: `${projected(focusStage, constraintAnchor).x}%`,
+            top: `${projected(focusStage, constraintAnchor).y}%`,
+          }}>{departmentMarker}</span>}
           <div className="cutaway-callout-layer">
             {(showCallouts ? foregroundPainPoints : []).map((painPoint) => {
               const card = painPoint.callout ?? defaultCallout(painPoint.anchor);

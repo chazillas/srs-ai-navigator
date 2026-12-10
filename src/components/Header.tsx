@@ -44,13 +44,13 @@ export function Header({ view, onNavigate }: { view: View; onNavigate: (view: Vi
           ))}
         </nav>
 
-        <button
+        {view === "case" ? <a href="#case?beat=1" className="shrink-0 rounded-full border border-white/25 px-3 py-2 text-xs font-bold text-white">Presenter tools</a> : <button
           type="button"
           onClick={() => onNavigate("case")}
           className="hidden shrink-0 rounded-full border border-[var(--color-mint)]/50 px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--color-mint)] transition-colors hover:bg-[var(--color-mint)] hover:text-[var(--color-night)] sm:block"
         >
           Run simulation
-        </button>
+        </button>}
       </div>
 
       <div className="overflow-x-auto border-t border-white/5 xl:hidden">

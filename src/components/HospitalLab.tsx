@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DigitalIntake } from "@/components/DigitalIntake";
 import { HospitalTwin } from "@/components/HospitalTwin";
 import { LiveCase } from "@/components/LiveCase";
 import type { View } from "@/App";
@@ -7,6 +8,9 @@ type LabMode = "twin" | "case";
 
 export function HospitalLab({ onNavigate }: { onNavigate: (view: View) => void }) {
   const [mode, setMode] = useState<LabMode>("twin");
+
+  const presenter = new URLSearchParams(window.location.hash.split("?")[1]).has("beat");
+  if (!presenter && mode === "twin") return <DigitalIntake />;
 
   function selectMode(nextMode: LabMode) {
     setMode(nextMode);
