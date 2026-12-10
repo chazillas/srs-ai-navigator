@@ -88,6 +88,7 @@ export type HospitalCutawayProps = {
    * simulation itself (congestion, camera, metrics) keeps running. */
   showCallouts?: boolean;
   departmentMarker?: string;
+  departmentPose?: StageId | "automation";
 };
 
 type SceneStyle = CSSProperties & Record<`--${string}`, string | number>;
@@ -307,6 +308,7 @@ export function HospitalCutaway({
   focusLabel,
   showCallouts = true,
   departmentMarker,
+  departmentPose,
 }: HospitalCutawayProps) {
   const descriptionId = useId();
   const [rendererMode, setRendererMode] = useState<HospitalRendererMode>(resolveHospitalRendererMode);
@@ -375,11 +377,11 @@ export function HospitalCutaway({
   const constraintAnchor = explicitFocusAnchor ?? storyFocus?.anchor ?? systemConstraintAnchor;
   const focusStage = explicitFocusStage ?? storyFocus?.stage ?? constraintStage;
   const focusVisualState = (storyFocus ? visualStateById.get(storyFocus.id) : undefined) ?? "constraint";
-  const cameraPoseId: WorldPoseId = storyBeat === "surface"
+  const cameraPoseId: WorldPoseId = departmentPose ?? (storyBeat === "surface"
     ? "overview"
     : isAutomationFocused(primaryPainPoint, materializingLever)
       ? "automation"
-      : focusStage;
+      : focusStage);
   // Fade ceiling for the current pose — labels above it hide with their floor.
   const zoneCeilingY = WORLD_POSE_CEILING[cameraPoseId] ?? Number.POSITIVE_INFINITY;
   const throughputDelta = baseline ? simulation.completed - baseline.completed : undefined;
@@ -407,6 +409,7 @@ export function HospitalCutaway({
       data-diagnosis={visualSet.has("diagnosis") ? "true" : "false"}
       data-longitudinal={visualSet.has("longitudinal") ? "true" : "false"}
       data-focus={focusStage}
+      data-department-pose={departmentPose}
       data-focus-kind={focusVisualState === "pressure" ? "pain" : focusVisualState}
       data-story-beat={storyBeat}
       data-resolved-handoff={outgoingResolvedPainPoint ? "true" : "false"}
@@ -514,8 +517,8 @@ export function HospitalCutaway({
           </div>
 
           {departmentMarker && <span className="intake-map-marker" style={{
-            left: `${projected(focusStage, constraintAnchor).x}%`,
-            top: `${projected(focusStage, constraintAnchor).y}%`,
+            left: `${projected(departmentPose ?? focusStage, constraintAnchor).x}%`,
+            top: `${projected(departmentPose ?? focusStage, constraintAnchor).y}%`,
           }}>{departmentMarker}</span>}
           <div className="cutaway-callout-layer">
             {(showCallouts ? foregroundPainPoints : []).map((painPoint) => {

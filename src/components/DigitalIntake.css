@@ -43,3 +43,15 @@
 .intake-map [data-renderer="2d"] .cutaway-scene { aspect-ratio: 16 / 9; }
 .intake-map [data-renderer="2d"] .intake-map-marker { left: 50.83% !important; top: 48.91% !important; }
 .intake-map [data-renderer="2d"][data-focus="diagnosis"] .intake-map-marker { left: 47.70% !important; top: 49.49% !important; }
+.intake-map [data-renderer="2d"][data-department-pose="readiness"] .cutaway-world { background-image: url("../assets/readiness-cutaway.webp"); }
+.intake-map [data-renderer="2d"][data-department-pose="readiness"] .intake-map-marker { left: 47.77% !important; top: 49.50% !important; }
+.intake-map [data-renderer="2d"][data-department-pose="robotics"] .cutaway-world { background-image: url("../assets/robotics-cutaway.webp"); }
+.intake-map [data-renderer="2d"][data-department-pose="robotics"] .intake-map-marker { left: 47.77% !important; top: 49.50% !important; }
+.intake-map [data-renderer="2d"][data-department-pose="longitudinal"] .cutaway-world { background-image: url("../assets/longitudinal-cutaway.webp"); }
+.intake-map [data-renderer="2d"][data-department-pose="longitudinal"] .intake-map-marker { left: 50.89% !important; top: 44.75% !important; }
+.intake-map [data-renderer="2d"][data-department-pose="automation"] .cutaway-world { background-image: url("../assets/automation-cutaway.webp"); }
+.intake-map [data-renderer="2d"][data-department-pose="automation"] .intake-map-marker { left: 44.86% !important; top: 30.65% !important; }
+.intake-map [data-renderer="2d"][data-department-pose="care"] .cutaway-world { background-image: url("../assets/care-cutaway.webp"); }
+.intake-map [data-renderer="2d"][data-department-pose="care"] .intake-map-marker { left: 47.77% !important; top: 49.50% !important; }
+.intake-secondary { margin-inline-start: .9rem; }
+.intake-cycle { white-space: nowrap; font-variant-numeric: tabular-nums; }
